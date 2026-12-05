@@ -1,0 +1,6 @@
+numpy>=1.26
+pandas>=2.1
+matplotlib>=3.8
+pyserial>=3.5
+paho-mqtt>=2.0     # only for the MQTT flood
+pytest>=8          # tests

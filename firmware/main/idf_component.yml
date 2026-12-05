@@ -1,0 +1,7 @@
+## Managed dependencies (fetched by the ESP-IDF component manager).
+## Versions are pinned so results are reproducible; see docs/firmware.md.
+dependencies:
+  idf: ">=5.5,<5.6"
+  espressif/esp-dsp: "==1.8.2"
+  espressif/esp-tflite-micro: "==1.4.4"
+  espressif/esp-nn: "==1.6.0"

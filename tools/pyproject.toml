@@ -1,0 +1,16 @@
+[project]
+name = "espedge"
+version = "0.1.0"
+description = "Host tooling for the ESP-Edge ESP32-S3 mixed-criticality benchmark"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "pandas>=2.1", "matplotlib>=3.8", "pyserial>=3.5"]
+
+[project.optional-dependencies]
+mqtt = ["paho-mqtt>=2.0"]
+test = ["pytest>=8", "ruff>=0.5"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -71,7 +71,7 @@ The "to our knowledge" claim must be rechecked against the items in section 7 be
 - **H1 (pinning helps most against network load).** Moving the RT task off Core 0 (A to B) removes most Wi-Fi ISR and driver interference, following Behnke et al., and also removes the core-migration jitter reported by Arm et al. Running A with and without Wi-Fi load separates the two effects.
 - **H2 (pinning is not enough under PSRAM load).** In B, Core 0 inference over PSRAM still raises Core 1 jitter and WCET through the shared cache and SPI0 path, following Oliveira et al. and the Oído dual-core result.
 - **H3 (heap partitioning is necessary but not sufficient).** C reduces data-side interference, but Core 1 still misses in the shared instruction cache because its code runs from Flash.
-- **H4 (Flash writes break everything except D).** A Core 0 Flash write (NVS, OTA) causes Core 1 deadline misses in A to C, and none in D, following the ESP-IDF concurrency rules.
+- **H4 (Flash writes break everything except ISR-level execution in D).** A Core 0 Flash write (NVS, OTA) causes Core 1 deadline misses in A to C, following the ESP-IDF concurrency rules. Revised in phase 3: ESP-IDF also suspends the Core 1 scheduler for the duration of the write, so D only avoids misses when the control step runs inside the IRAM-safe gptimer ISR, not in a task (see [../firmware.md](../firmware.md)).
 - **H5 (isolation costs the AI side little).** D's cost to inference latency is small, because the AI workload is already memory-bound on PSRAM.
 
 ## 6. Implications for the experiment design (for phase 3)

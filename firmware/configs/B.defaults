@@ -1,0 +1,8 @@
+# Config B: naive dual-core pinning.
+# RT task (and the gptimer interrupt) on Core 1; AI/DSP, telemetry, flash writer
+# and the whole network stack on Core 0. Default heap, Flash XIP.
+CONFIG_BENCH_CONFIG_B=y
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+CONFIG_MQTT_TASK_CORE_SELECTION_ENABLED=y
+CONFIG_MQTT_USE_CORE_0=y
+CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y

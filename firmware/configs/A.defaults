@@ -1,0 +1,5 @@
+# Config A: baseline, default SMP.
+# Unpinned application tasks, default heap, code and constants in Flash (XIP).
+# LwIP and MQTT tasks keep the ESP-IDF default (no affinity); the Wi-Fi driver
+# task is pinned to Core 0 by ESP-IDF's own default.
+CONFIG_BENCH_CONFIG_A=y

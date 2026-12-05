@@ -1,0 +1,91 @@
+menu "ESP-Edge benchmark"
+
+    choice BENCH_CONFIG
+        prompt "Isolation configuration"
+        default BENCH_CONFIG_A
+        help
+            Selects the isolation level under test. Normally set by
+            configs/<X>.defaults through `idf.py -DBENCH=<X>`.
+
+        config BENCH_CONFIG_A
+            bool "A: default SMP (unpinned, default heap, Flash XIP)"
+        config BENCH_CONFIG_B
+            bool "B: core pinning only"
+        config BENCH_CONFIG_C
+            bool "C: core pinning + heap partitioning + SPSC ring"
+        config BENCH_CONFIG_D
+            bool "D: C + IRAM/DRAM placement of the RT path"
+    endchoice
+
+    choice BENCH_IPC
+        prompt "RT <-> application channel"
+        default BENCH_IPC_AUTO
+        help
+            AUTO uses a FreeRTOS queue in A and B (the default an application
+            would use) and the custom SPSC ring in C and D. The ESP-IDF ring
+            buffer is available as a separate variant: it takes a cross-core
+            spinlock on every call.
+
+        config BENCH_IPC_AUTO
+            bool "Auto (queue for A/B, SPSC ring for C/D)"
+        config BENCH_IPC_QUEUE
+            bool "FreeRTOS queue"
+        config BENCH_IPC_SPSC
+            bool "Custom lock-free SPSC ring"
+        config BENCH_IPC_RINGBUF
+            bool "ESP-IDF ring buffer (esp_ringbuf)"
+    endchoice
+
+    config BENCH_TIMER_CORE
+        int "Core that creates the gptimer (its interrupt is allocated there)"
+        range 0 1
+        default 0 if BENCH_CONFIG_A
+        default 1
+        help
+            ESP-IDF allocates the timer interrupt on the core that calls
+            gptimer_new_timer(). Config A creates it from Core 0, as an
+            application doing this from app_main() would.
+
+    config BENCH_TIMER_INTR_PRIORITY
+        int "gptimer interrupt priority (0 = driver chooses 1..3)"
+        range 0 3
+        default 0
+
+    config BENCH_RT_PERIOD_US
+        int "RT period in microseconds"
+        default 1000
+
+    config BENCH_TRACE_STAGING_RECORDS
+        int "Internal staging ring for RT trace records (power of two)"
+        default 1024
+        help
+            Core 1 writes each cycle's record into this ring in internal RAM.
+            A Core 0 drain task moves records into the PSRAM trace array, so
+            the RT path never touches PSRAM itself in C and D.
+
+    config BENCH_ENABLE_TFLM
+        bool "Build the TensorFlow Lite Micro workload (MLPerf Tiny models)"
+        default y
+
+    config BENCH_WIFI_SSID
+        string "Wi-Fi SSID (leave empty to run without Wi-Fi)"
+        default ""
+        help
+            Put credentials in sdkconfig.defaults.local (git-ignored), not here.
+
+    config BENCH_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+
+    config BENCH_MQTT_URI
+        string "Default MQTT broker URI (overridable per run)"
+        default ""
+        help
+            For example mqtt://192.168.1.10:1883. Empty disables MQTT unless a
+            run passes mqtt=<uri>.
+
+    config BENCH_UDP_SINK_PORT
+        int "UDP port with a listening socket (open-port flood target)"
+        default 5001
+
+endmenu

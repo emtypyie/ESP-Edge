@@ -1,0 +1,8 @@
+# Config C: core + heap partitioning.
+# As B, plus RT state in MALLOC_CAP_INTERNAL, AI buffers in MALLOC_CAP_SPIRAM,
+# and a custom lock-free SPSC ring between the cores. Code still runs from Flash.
+CONFIG_BENCH_CONFIG_C=y
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+CONFIG_MQTT_TASK_CORE_SELECTION_ENABLED=y
+CONFIG_MQTT_USE_CORE_0=y
+CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y

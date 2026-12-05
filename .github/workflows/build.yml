@@ -1,0 +1,59 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  firmware:
+    name: firmware (config ${{ matrix.config }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [A, B, C, D]
+    steps:
+      - uses: actions/checkout@v4
+      - name: idf.py build (ESP-IDF v5.5.6) + RT placement check
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.6
+          target: esp32s3
+          path: firmware
+          command: >-
+            idf.py -B build/${{ matrix.config }} -DBENCH=${{ matrix.config }} build &&
+            idf.py -B build/${{ matrix.config }} size &&
+            python tools/check_iram.py build/${{ matrix.config }}/esp_edge_bench.elf
+            ${{ matrix.config != 'D' && '--expect-cached' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.config }}
+          path: |
+            firmware/build/${{ matrix.config }}/esp_edge_bench.bin
+            firmware/build/${{ matrix.config }}/esp_edge_bench.elf
+            firmware/build/${{ matrix.config }}/esp_edge_bench.map
+            firmware/build/${{ matrix.config }}/bootloader/bootloader.bin
+            firmware/build/${{ matrix.config }}/partition_table/partition-table.bin
+            firmware/build/${{ matrix.config }}/flash_args
+            firmware/build/${{ matrix.config }}/sdkconfig
+          if-no-files-found: error
+
+  tools:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt ruff
+      - run: ruff check espedge tests
+      - run: pytest -q
+      - name: pipeline smoke test on synthetic data
+        run: |
+          python -m espedge simulate --out /tmp/syn --repeats 1 --secs 3
+          python -m espedge analyze /tmp/syn --out /tmp/results
+          test -f /tmp/results/summary_table.tex

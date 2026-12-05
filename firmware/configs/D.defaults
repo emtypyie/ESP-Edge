@@ -1,0 +1,10 @@
+# Config D: full deterministic isolation.
+# As C, plus the RT ISR, loop and helpers in IRAM, constants in DRAM, and an
+# ISR that keeps running while the cache is disabled by a Flash write.
+CONFIG_BENCH_CONFIG_D=y
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+CONFIG_MQTT_TASK_CORE_SELECTION_ENABLED=y
+CONFIG_MQTT_USE_CORE_0=y
+CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y
+CONFIG_GPTIMER_ISR_CACHE_SAFE=y
+CONFIG_GPTIMER_ISR_HANDLER_IN_IRAM=y
