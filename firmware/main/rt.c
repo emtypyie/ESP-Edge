@@ -20,8 +20,14 @@ static DRAM_ATTR gptimer_handle_t s_timer;
 static DRAM_ATTR rt_ctx_t *volatile s_ctx;
 static DRAM_ATTR volatile bool s_exec_isr;
 static DRAM_ATTR volatile uint32_t s_isr_seq;
-static DRAM_ATTR volatile uint32_t s_isr_us;
-static DRAM_ATTR volatile uint32_t s_isr_lat;
+/* Per-release ISR timestamps, indexed by release number. The task computes
+ * which release it serves from the notification count, so a release that
+ * fires between ulTaskNotifyTake() returning and the task reading these
+ * values cannot be mistaken for the one being served. */
+#define REL_RING 64u
+static DRAM_ATTR volatile uint32_t s_rel_us[REL_RING];
+static DRAM_ATTR volatile uint32_t s_rel_lat[REL_RING];
+static DRAM_ATTR uint32_t s_served;
 static DRAM_ATTR volatile uint32_t s_warm_left;
 static DRAM_ATTR volatile uint32_t s_rec_left;
 static DRAM_ATTR volatile bool s_done;
@@ -102,9 +108,9 @@ static RT_CODE bool rt_timer_isr(gptimer_handle_t timer, const gptimer_alarm_eve
      * read by the driver on ISR entry is the hardware-measured latency. */
     const uint32_t lat = (uint32_t)ev->count_value;
     const uint32_t seq = s_isr_seq + 1;
+    s_rel_us[seq & (REL_RING - 1)] = now;
+    s_rel_lat[seq & (REL_RING - 1)] = lat;
     s_isr_seq = seq;
-    s_isr_us = now;
-    s_isr_lat = lat;
     if (s_exec_isr) {
         if (s_ctx) {
             rt_cycle(true, 1, seq, now, lat);
@@ -121,10 +127,11 @@ static RT_CODE void rt_task(void *arg)
     (void)arg;
     for (;;) {
         const uint32_t pending = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        /* Snapshot what the ISR stored for the latest release. */
-        const uint32_t seq = s_isr_seq;
-        const uint32_t isr_us = s_isr_us;
-        const uint32_t lat = s_isr_lat;
+        /* Serve the newest of the `pending` releases counted by this take. */
+        const uint32_t seq = s_served + pending;
+        s_served = seq;
+        const uint32_t isr_us = s_rel_us[seq & (REL_RING - 1)];
+        const uint32_t lat = s_rel_lat[seq & (REL_RING - 1)];
         if (s_ctx && !s_exec_isr) {
             rt_cycle(false, pending, seq, isr_us, lat);
         }
@@ -209,6 +216,7 @@ esp_err_t rt_start(rt_ctx_t *ctx, bool exec_in_isr, uint32_t warm_cycles, uint32
     s_tele_div = 0;
     s_ctx = ctx;
     s_isr_seq = 0;
+    s_served = 0;
     return gptimer_start(s_timer);
 }
 

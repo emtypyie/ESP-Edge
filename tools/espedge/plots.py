@@ -54,8 +54,13 @@ def ieee_style():
 
 
 def _mark_synthetic(fig, runs):
+    label = None
     if any(int(r.meta.get("synthetic", 0)) for r in runs):
-        fig.text(0.5, 0.5, "SYNTHETIC DATA\npipeline test only", ha="center", va="center",
+        label = "SYNTHETIC DATA\npipeline test only"
+    elif any(r.meta.get("simulator") for r in runs):
+        label = "QEMU SIMULATION\ntimings not meaningful"
+    if label:
+        fig.text(0.5, 0.5, label, ha="center", va="center",
                  fontsize=16, color="#cc0000", alpha=0.25, rotation=25, zorder=100)
 
 

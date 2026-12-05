@@ -4,6 +4,7 @@
   run       run a stress campaign on a connected board (UART + optional flood)
   flood     flood the board's IP by hand (Ctrl-C to stop)
   analyze   compute metrics, write summary tables and IEEE figures
+  qemu      boot builds in Espressif QEMU and check the protocol, stressors and trace path
   simulate  write synthetic runs (pipeline test only)
 """
 from __future__ import annotations
@@ -87,6 +88,15 @@ def cmd_wifi(a):
     return 0
 
 
+def cmd_qemu(a):
+    from .qemu import validate
+
+    rc = 0
+    for b in a.build_dirs:
+        rc |= validate(Path(b), Path(a.out))
+    return rc
+
+
 def cmd_flood(a):
     from .flood import Flood
 
@@ -137,6 +147,9 @@ def cmd_analyze(a):
     print("\nwrote:", ", ".join(sorted(p.name for p in out.iterdir())))
     if synthetic:
         print("NOTE: input contains SYNTHETIC runs; figures are watermarked.")
+    if any(r.meta.get("simulator") for r in runs):
+        print("NOTE: input contains QEMU runs. QEMU does not model caches, bus contention or real timing;"
+              " use them only to check the pipeline. Figures are watermarked.")
     return 0
 
 
@@ -180,6 +193,11 @@ def build_parser():
     r.add_argument("--pause", type=float, default=2.0, help="seconds between runs")
     r.add_argument("--reset", action="store_true", help="reset the board before the campaign")
     r.set_defaults(fn=cmd_run)
+
+    q = sub.add_parser("qemu", help="functional check of firmware builds in QEMU (no timing results)")
+    q.add_argument("build_dirs", nargs="+", help="firmware build directories, e.g. ../firmware/build/D")
+    q.add_argument("--out", default="data/qemu")
+    q.set_defaults(fn=cmd_qemu)
 
     w = sub.add_parser("wifi", help="store Wi-Fi (and MQTT) settings on the board")
     w.add_argument("--port", required=True)

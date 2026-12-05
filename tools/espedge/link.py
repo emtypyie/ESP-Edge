@@ -10,12 +10,14 @@ READY_RE = re.compile(r"^READY config=(\w) ip=([\d.]+)")
 class BoardLink:
     def __init__(self, port, baud=921600, timeout=0.2, reset=False):
         import serial
-        self.ser = serial.Serial()
-        self.ser.port, self.ser.baudrate, self.ser.timeout = port, baud, timeout
-        # Opening the port toggles DTR/RTS on most USB-UART bridges, which resets
-        # the ESP32-S3. Keep both de-asserted unless a reset is wanted.
-        self.ser.dtr = False
-        self.ser.rts = False
+        # serial_for_url also accepts socket://host:port (e.g. the QEMU UART).
+        self.ser = serial.serial_for_url(port, baudrate=baud, timeout=timeout, do_not_open=True)
+        self.is_socket = port.startswith("socket://")
+        if not self.is_socket:
+            # Opening the port toggles DTR/RTS on most USB-UART bridges, which resets
+            # the ESP32-S3. Keep both de-asserted unless a reset is wanted.
+            self.ser.dtr = False
+            self.ser.rts = False
         self.ser.open()
         self.config = None
         self.ip = None
@@ -23,6 +25,8 @@ class BoardLink:
             self.hard_reset()
 
     def hard_reset(self):
+        if self.is_socket:
+            return
         self.ser.rts = True   # EN low
         time.sleep(0.1)
         self.ser.rts = False

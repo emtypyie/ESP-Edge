@@ -118,6 +118,14 @@ These change or sharpen the plan, and should go into the paper's method section.
 5. **The task watchdog is off** (`CONFIG_ESP_TASK_WDT_EN=n`). Its idle checks and log output would themselves be interference, and an overloaded run must not reset the chip.
 6. `check_iram.py` confirms for D that the ISR, RT task, control step and RT-side IPC are in IRAM and load no Flash/PSRAM addresses (the 32-bit divide compiles to the `quou` instruction, not a libgcc call). In A to C the same functions are in Flash, as intended.
 
+## Simulator check (QEMU)
+
+`python -m espedge qemu ../firmware/build/<X>` boots a build in Espressif's QEMU (`esp32s3` machine, 8 MB octal PSRAM) and drives it over a TCP serial port. It runs nine short scenarios (S0; S1 with kws, ic, vww, fft and sweep; S4 task and ISR mode; S5) and checks: config letter, RT task priority and core, timer core, IPC backend, where the RT working set, model and AI buffers ended up, exactly `secs x 1000` trace rows with no drops, release numbers strictly increasing, the ISR-mode flag, AI jobs logged without errors, and Flash operations logged with `err=0`. CI runs it for every config after the build.
+
+It **cannot** validate timing. QEMU has no cache, SPI0/1 bus or contention model, its instruction timing is not the chip's, and it has no Wi-Fi. Runs from QEMU are tagged `simulator=qemu`, `analyze` prints a warning and watermarks every figure, and none of those numbers may appear as results.
+
+The QEMU check found one real bug, now fixed: the RT task read the latest ISR timestamp after waking, so a release that fired between the wake-up and the read was logged twice and the stalled one was lost. The task now works out which release it serves from the notification count and reads that release's timestamp from a 64-entry ring the ISR fills.
+
 ## Before the first campaign
 
 - Run `INFO` and an S0 run per config: check `exec_mean_us`, `rt_ws_mem`, `staging_drops=0`, `trace_drops=0`, and that the RT task shows priority 24 on core 1 (B to D).

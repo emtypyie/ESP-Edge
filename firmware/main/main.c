@@ -53,7 +53,7 @@ static const char *TAG = "bench";
 #define MAX_REC_CYCLES 120000u  /* 120 s at 1 kHz = 3.8 MB of PSRAM */
 
 typedef struct {
-    char id[32];
+    char id[64];
     int stress;
     uint32_t secs;
     uint32_t warm_ms;
