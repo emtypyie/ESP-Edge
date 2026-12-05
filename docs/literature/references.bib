@@ -1,0 +1,308 @@
+% References for the ESP32-S3 mixed-criticality interference study.
+% Entries with "note = {TODO verify ...}" still need their metadata checked
+% against the publisher before submission.
+
+% ---------------------------------------------------------------------------
+% Theme 1: Network and interrupt interference on IoT MCUs
+% ---------------------------------------------------------------------------
+
+@inproceedings{behnke2020interrupting,
+  author    = {Behnke, Ilja and Pirl, Lukas and Thamsen, Lauritz and Danicki, Robert and Polze, Andreas and Kao, Odej},
+  title     = {Interrupting Real-Time {IoT} Tasks: How Bad Can It Be to Connect Your Critical Embedded System to the Internet?},
+  booktitle = {2020 IEEE 39th International Performance Computing and Communications Conference (IPCCC)},
+  pages     = {1--6},
+  year      = {2020},
+  doi       = {10.1109/IPCCC50635.2020.9391536},
+  eprint    = {2102.05559},
+  archivePrefix = {arXiv}
+}
+
+@article{behnke2023towards,
+  author  = {Behnke, Ilja and Blumschein, Christoph and Danicki, Robert and Wiesner, Philipp and Thamsen, Lauritz and Kao, Odej},
+  title   = {Towards a Real-Time {IoT}: Approaches for Incoming Packet Processing in Cyber--Physical Systems},
+  journal = {Journal of Systems Architecture},
+  volume  = {140},
+  pages   = {102891},
+  year    = {2023},
+  doi     = {10.1016/j.sysarc.2023.102891}
+}
+
+@inproceedings{blumschein2022differentiating,
+  author    = {Blumschein, Christoph and Behnke, Ilja and Thamsen, Lauritz and Kao, Odej},
+  title     = {Differentiating Network Flows for Priority-Aware Scheduling of Incoming Packets in Real-Time {IoT} Systems},
+  booktitle = {IEEE conference proceedings (ISBN 978-1-6654-0627-7)},
+  year      = {2022},
+  eprint    = {2204.08846},
+  archivePrefix = {arXiv},
+  note      = {TODO verify venue (likely IEEE ISORC 2022) and DOI}
+}
+
+% ---------------------------------------------------------------------------
+% Theme 2: Shared memory and Flash contention on multicore MCUs
+% ---------------------------------------------------------------------------
+
+@inproceedings{oliveira2023contention,
+  author    = {Oliveira, Daniel and Chen, Weifan and Pinto, Sandro and Mancuso, Renato},
+  title     = {Investigating and Mitigating Contention on Low-End Multi-Core Microcontrollers},
+  booktitle = {Proceedings of Cyber-Physical Systems and Internet of Things Week 2023 (CPS-IoT Week Workshops)},
+  publisher = {ACM},
+  address   = {San Antonio, TX, USA},
+  year      = {2023},
+  url       = {https://cs-people.bu.edu/rmancuso/files/papers/Cont_MCUs_RAGE23.pdf},
+  note      = {TODO add DOI and pages}
+}
+
+@inproceedings{diaz2018aurix,
+  author    = {D{\'\i}az, Enrique and Mezzetti, Enrico and Kosmidis, Leonidas and Abella, Jaume and Cazorla, Francisco J.},
+  title     = {Modelling Multicore Contention on the {AURIX}{\texttrademark} {TC27x}},
+  booktitle = {Proceedings of the 55th Annual Design Automation Conference (DAC)},
+  publisher = {ACM},
+  year      = {2018},
+  doi       = {10.1145/3195970.3196077},
+  note      = {TODO verify author list}
+}
+
+@misc{espidf_flashconcurrency,
+  author       = {{Espressif Systems}},
+  title        = {Concurrency Constraints for Flash on {SPI0/1} ({ESP32-S3}, {ESP-IDF} Programming Guide)},
+  howpublished = {\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/peripherals/spi_flash/spi_flash_concurrency.html}},
+  note         = {Accessed 2026-12-05}
+}
+
+@misc{espidf_speed,
+  author       = {{Espressif Systems}},
+  title        = {Speed Optimization ({ESP32-S3}, {ESP-IDF} Programming Guide)},
+  howpublished = {\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-guides/performance/speed.html}},
+  note         = {Accessed 2026-12-05}
+}
+
+@manual{esp32s3trm,
+  author       = {{Espressif Systems}},
+  title        = {{ESP32-S3} Technical Reference Manual},
+  organization = {Espressif Systems},
+  note         = {TODO cite exact version used}
+}
+
+@misc{espidf_freertos,
+  author       = {{Espressif Systems}},
+  title        = {{FreeRTOS} ({IDF}) / {SMP} Changes ({ESP32-S3}, {ESP-IDF} Programming Guide)},
+  howpublished = {\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-reference/system/freertos_idf.html}},
+  note         = {Accessed 2026-12-05}
+}
+
+% ---------------------------------------------------------------------------
+% Theme 3: Interference mitigation on COTS multicore
+% ---------------------------------------------------------------------------
+
+@article{lugo2022survey,
+  author  = {Lugo, Tamara and Lozano, Santiago and Fern{\'a}ndez, Javier and Carretero, Jes{\'u}s},
+  title   = {A Survey of Techniques for Reducing Interference in Real-Time Applications on Multicore Platforms},
+  journal = {IEEE Access},
+  volume  = {10},
+  pages   = {21853--21882},
+  year    = {2022},
+  doi     = {10.1109/ACCESS.2022.3151891}
+}
+
+@inproceedings{pellizzoni2011prem,
+  author    = {Pellizzoni, Rodolfo and Betti, Emiliano and Bak, Stanley and Yao, Gang and Criswell, John and Caccamo, Marco and Kegley, Russell},
+  title     = {A Predictable Execution Model for {COTS}-Based Embedded Systems},
+  booktitle = {17th IEEE Real-Time and Embedded Technology and Applications Symposium (RTAS)},
+  pages     = {269--279},
+  year      = {2011},
+  doi       = {10.1109/RTAS.2011.33}
+}
+
+@inproceedings{yun2013memguard,
+  author    = {Yun, Heechul and Yao, Gang and Pellizzoni, Rodolfo and Caccamo, Marco and Sha, Lui},
+  title     = {{MemGuard}: Memory Bandwidth Reservation System for Efficient Performance Isolation in Multi-Core Platforms},
+  booktitle = {19th IEEE Real-Time and Embedded Technology and Applications Symposium (RTAS)},
+  pages     = {55--64},
+  year      = {2013},
+  doi       = {10.1109/RTAS.2013.6531079}
+}
+
+@inproceedings{yun2014palloc,
+  author    = {Yun, Heechul and Mancuso, Renato and Wu, Zheng-Pei and Pellizzoni, Rodolfo},
+  title     = {{PALLOC}: {DRAM} Bank-Aware Memory Allocator for Performance Isolation on Multicore Platforms},
+  booktitle = {2014 IEEE 19th Real-Time and Embedded Technology and Applications Symposium (RTAS)},
+  pages     = {155--166},
+  year      = {2014},
+  doi       = {10.1109/RTAS.2014.6925999}
+}
+
+@inproceedings{kim2014bounding,
+  author    = {Kim, Hyoseung and de Niz, Dionisio and Andersson, Bj{\"o}rn and Klein, Mark and Mutlu, Onur and Rajkumar, Ragunathan},
+  title     = {Bounding Memory Interference Delay in {COTS}-Based Multi-Core Systems},
+  booktitle = {2014 IEEE 19th Real-Time and Embedded Technology and Applications Symposium (RTAS)},
+  pages     = {145--154},
+  year      = {2014},
+  doi       = {10.1109/RTAS.2014.6925998}
+}
+
+@inproceedings{mancuso2013colored,
+  author    = {Mancuso, Renato and Dudko, Roman and Betti, Emiliano and Cesati, Marco and Caccamo, Marco and Pellizzoni, Rodolfo},
+  title     = {Real-Time Cache Management Framework for Multi-Core Architectures},
+  booktitle = {19th IEEE Real-Time and Embedded Technology and Applications Symposium (RTAS)},
+  pages     = {45--54},
+  year      = {2013},
+  doi       = {10.1109/RTAS.2013.6531078},
+  note      = {TODO verify DOI and pages}
+}
+
+@inproceedings{costa2025spimpact,
+  author    = {Costa, Diogo and Moreira, Gon{\c{c}}alo and Oliveira, Afonso and Martins, Jos{\'e} and Pinto, Sandro},
+  title     = {{SP-IMPact}: A Framework for Static Partitioning Interference Mitigation and Performance Analysis},
+  booktitle = {Sixth Workshop on Next Generation Real-Time Embedded Systems (NG-RES 2025)},
+  series    = {OASIcs},
+  volume    = {128},
+  publisher = {Schloss Dagstuhl -- Leibniz-Zentrum f{\"u}r Informatik},
+  year      = {2025},
+  doi       = {10.4230/OASIcs.NG-RES.2025.5}
+}
+
+@inproceedings{oliveira2025hmbr,
+  author    = {Oliveira, Afonso and Costa, Diogo and Moreira, Gon{\c{c}}alo and Martins, Jos{\'e} and Pinto, Sandro},
+  title     = {{H-MBR}: Hypervisor-Level Memory Bandwidth Reservation for Mixed Criticality Systems},
+  booktitle = {Sixth Workshop on Next Generation Real-Time Embedded Systems (NG-RES 2025)},
+  series    = {OASIcs},
+  volume    = {128},
+  publisher = {Schloss Dagstuhl -- Leibniz-Zentrum f{\"u}r Informatik},
+  year      = {2025},
+  doi       = {10.4230/OASIcs.NG-RES.2025.4}
+}
+
+@inproceedings{costa2026daat,
+  author    = {Costa, Diogo and Pinto, Sandro},
+  title     = {{DAAT-MCS}: A Framework to Deploy, Analyse, and Auto-Tune Interference Mitigation Techniques in Mixed-Criticality Systems},
+  booktitle = {38th Euromicro Conference on Real-Time Systems (ECRTS 2026)},
+  series    = {LIPIcs},
+  volume    = {375},
+  publisher = {Schloss Dagstuhl -- Leibniz-Zentrum f{\"u}r Informatik},
+  year      = {2026},
+  doi       = {10.4230/LIPIcs.ECRTS.2026.18}
+}
+
+@misc{deng2024interference,
+  author        = {Deng, Zhaomeng and Zhang, Ziqi and Li, Ding and Guo, Yao and Ye, Yunfeng and Ren, Yuxin and Jia, Ning and Hu, Xinwei},
+  title         = {Interference-free Operating System: A 6 Years' Experience in Mitigating Cross-Core Interference in {Linux}},
+  year          = {2024},
+  eprint        = {2412.18104},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.OS},
+  note          = {TODO check for published version}
+}
+
+% ---------------------------------------------------------------------------
+% Theme 4: Mixed-criticality foundations
+% ---------------------------------------------------------------------------
+
+@inproceedings{vestal2007mc,
+  author    = {Vestal, Steve},
+  title     = {Preemptive Scheduling of Multi-Criticality Systems with Varying Degrees of Execution Time Assurance},
+  booktitle = {28th IEEE International Real-Time Systems Symposium (RTSS)},
+  pages     = {239--243},
+  year      = {2007},
+  doi       = {10.1109/RTSS.2007.47},
+  note      = {TODO verify DOI and pages}
+}
+
+@article{burns2017survey,
+  author  = {Burns, Alan and Davis, Robert I.},
+  title   = {A Survey of Research into Mixed Criticality Systems},
+  journal = {ACM Computing Surveys},
+  volume  = {50},
+  number  = {6},
+  pages   = {1--37},
+  year    = {2017},
+  doi     = {10.1145/3131347}
+}
+
+@techreport{cast32a,
+  author      = {{Certification Authorities Software Team}},
+  title       = {{CAST-32A}: Multi-core Processors},
+  institution = {Federal Aviation Administration},
+  type        = {Position Paper},
+  year        = {2016}
+}
+
+% ---------------------------------------------------------------------------
+% Theme 5: TinyML on MCUs and its timing
+% ---------------------------------------------------------------------------
+
+@inproceedings{david2021tflm,
+  author    = {David, Robert and Duke, Jared and Jain, Advait and Janapa Reddi, Vijay and Jeffries, Nat and Li, Jian and Kreeger, Nick and Nappier, Ian and Natraj, Meghna and Wang, Tiezhen and Warden, Pete and Rhodes, Rocky},
+  title     = {{TensorFlow Lite Micro}: Embedded Machine Learning for {TinyML} Systems},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  volume    = {3},
+  pages     = {800--811},
+  year      = {2021},
+  eprint    = {2010.08678},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{lin2020mcunet,
+  author    = {Lin, Ji and Chen, Wei-Ming and Lin, Yujun and Cohn, John and Gan, Chuang and Han, Song},
+  title     = {{MCUNet}: Tiny Deep Learning on {IoT} Devices},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  year      = {2020}
+}
+
+@inproceedings{banbury2021mlperftiny,
+  author    = {Banbury, Colby and Janapa Reddi, Vijay and Torelli, Peter and Holleman, Jeremy and Jeffries, Nat and Kiraly, Csaba and Montino, Pietro and Kanter, David and others},
+  title     = {{MLPerf Tiny} Benchmark},
+  booktitle = {Proceedings of the Neural Information Processing Systems Track on Datasets and Benchmarks},
+  year      = {2021}
+}
+
+@misc{lai2018cmsisnn,
+  author        = {Lai, Liangzhen and Suda, Naveen and Chandra, Vikas},
+  title         = {{CMSIS-NN}: Efficient Neural Network Kernels for {Arm Cortex-M} {CPUs}},
+  year          = {2018},
+  eprint        = {1801.06601},
+  archivePrefix = {arXiv}
+}
+
+@inproceedings{kang2024rtmdm,
+  author    = {Kang, Sukmin and Lee, Seongtae and Koo, Hyunwoo and Chwa, Hoon Sung and Lee, Jinkyu},
+  title     = {{RT-MDM}: Real-Time Scheduling Framework for Multi-{DNN} on {MCU} Using External Memory},
+  booktitle = {Proceedings of the 61st ACM/IEEE Design Automation Conference (DAC)},
+  year      = {2024},
+  doi       = {10.1145/3649329.3655681}
+}
+
+@misc{yadav2026synthetic,
+  author        = {Yadav, Achintya},
+  title         = {Does Synthetic Pre-Training Pay Off on a Microcontroller? Accuracy, Latency and Energy across Two {MCUs}},
+  year          = {2026},
+  eprint        = {2611.19931},
+  archivePrefix = {arXiv}
+}
+
+@misc{varela2026oido,
+  author        = {Varela S{\'a}nchez, Daniel and Mart{\'\i}n-Coello Ju{\'a}rez, Guillermo},
+  title         = {O{\'\i}do: Real-Time Open-Vocabulary Speech Recognition on a \$5 Microcontroller without a Neural Accelerator},
+  year          = {2026},
+  eprint        = {2610.13447},
+  archivePrefix = {arXiv}
+}
+
+% ---------------------------------------------------------------------------
+% Theme 6: ESP32 multicore and FreeRTOS SMP
+% ---------------------------------------------------------------------------
+
+@misc{esp32freertosperf,
+  title = {Measuring the Performance of {FreeRTOS} on {ESP32} Multi-Core},
+  note  = {TODO retrieve: authors, venue, year, DOI not yet confirmed}
+}
+
+@inproceedings{yordanov2025wheel,
+  author    = {Yordanov, Ventseslav and Sch{\"a}fer, Simon and Mann, Alexander and Kowalewski, Stefan and Alrifaee, Bassam and Eckstein, Lutz},
+  title     = {Integrated Wheel Sensor Communication using {ESP32} -- A Contribution towards a Digital Twin of the Road System},
+  booktitle = {2025 IEEE International Conference on Intelligent Transportation Systems (ITSC)},
+  year      = {2025},
+  doi       = {10.1109/ITSC60802.2025.11423051},
+  eprint    = {2509.04061},
+  archivePrefix = {arXiv}
+}
