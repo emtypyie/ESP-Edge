@@ -10,4 +10,6 @@ Empirical study of mixed-criticality interference on the dual-core **ESP32-S3-N1
 | [firmware/](firmware/) | ESP-IDF v5.5.6 project, one build per config: `idf.py -B build/D -DBENCH=D build` |
 | [tools/](tools/) | `python -m espedge`: campaign runner, network flood, metrics, IEEE figures |
 
+Prebuilt images for every config come from CI on `main` (artifact `espedge-firmware-all`; tag `vX.Y` to publish a GitHub release). See [docs/firmware.md](docs/firmware.md#build-and-flash).
+
 Status: literature phase done; firmware and tools build and pass CI; hardware runs pending.

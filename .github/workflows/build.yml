@@ -2,8 +2,13 @@ name: build
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   firmware:
@@ -29,11 +34,16 @@ jobs:
             idf.py -B build/${{ matrix.config }} -DBENCH=${{ matrix.config }} build &&
             idf.py -B build/${{ matrix.config }} size &&
             python tools/check_iram.py build/${{ matrix.config }}/esp_edge_bench.elf
-            ${{ matrix.config != 'D' && '--expect-cached' || '' }}
+            ${{ matrix.config != 'D' && '--expect-cached' || '' }} &&
+            cd build/${{ matrix.config }} &&
+            esptool.py --chip esp32s3 merge_bin -o espedge_config_${{ matrix.config }}.bin
+            --flash_mode qio --flash_freq 80m --flash_size 16MB
+            0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x10000 esp_edge_bench.bin
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ matrix.config }}
           path: |
+            firmware/build/${{ matrix.config }}/espedge_config_${{ matrix.config }}.bin
             firmware/build/${{ matrix.config }}/esp_edge_bench.bin
             firmware/build/${{ matrix.config }}/esp_edge_bench.elf
             firmware/build/${{ matrix.config }}/esp_edge_bench.map
@@ -61,3 +71,36 @@ jobs:
           python -m espedge simulate --out /tmp/syn --repeats 1 --secs 3
           python -m espedge analyze /tmp/syn --out /tmp/results
           test -f /tmp/results/summary_table.tex
+
+  release:
+    # Single-file images for all configs, published from main or a version tag.
+    needs: [firmware, tools]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: artifacts
+      - name: Collect images and checksums
+        run: |
+          mkdir dist
+          cp artifacts/firmware-*/espedge_config_*.bin dist/
+          for c in A B C D; do cp artifacts/firmware-$c/esp_edge_bench.elf dist/esp_edge_bench_$c.elf; done
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: espedge-firmware-all
+          path: dist/
+      - name: GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body: |
+            ESP-Edge benchmark firmware, configs A-D (ESP-IDF v5.5.6, ESP32-S3-N16R8).
+            Flash one image at 0x0: `esptool --chip esp32s3 -b 921600 write-flash 0x0 espedge_config_D.bin`
+            then set Wi-Fi with `python -m espedge wifi --port <port> --ssid ... --password ...`.

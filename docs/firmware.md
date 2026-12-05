@@ -38,7 +38,7 @@ idf.py -B build/D -DBENCH=D build flash -p /dev/ttyUSB0
 python tools/check_iram.py build/D/esp_edge_bench.elf      # must print OK for D
 ```
 
-**Without installing ESP-IDF:** download the `firmware-<X>` artifact from a CI run (or a merged `espedge_config_<X>.bin`), then flash and set Wi-Fi over UART. Credentials are stored in NVS, so prebuilt binaries need no rebuild:
+**Without installing ESP-IDF:** download `espedge-firmware-all` from the latest CI run on `main` (or a GitHub release, for `v*` tags). It holds one single-file image per config, `espedge_config_<X>.bin`, plus ELFs and SHA256SUMS. Flash and set Wi-Fi over UART. Credentials are stored in NVS, so prebuilt binaries need no rebuild:
 
 ```bash
 pip install esptool
