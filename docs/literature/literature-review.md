@@ -49,7 +49,7 @@ TFLM [`david2021tflm`], CMSIS-NN [`lai2018cmsisnn`], MCUNet [`lin2020mcunet`], a
 
 ### 2.6 ESP32 core partitioning is common practice but unmeasured
 
-ESP-IDF pins the Wi-Fi and LwIP tasks to Core 0 by default, and practitioners already put acquisition or control on Core 1 (e.g. [`yordanov2025wheel`]). One open-source repository reports sub-microsecond cycle-to-cycle jitter on a Core 1 task under network load, but without full distributions or a memory dimension. We found no peer-reviewed measurement of whether pinning alone is enough.
+Arm et al. [`arm2022freertos`] measured FreeRTOS on the classic ESP32 and found that forcing a task to migrate between cores gives unexpectedly high context-switch time and period jitter. That is direct evidence that an unpinned task (our Config A) pays a migration cost on top of any interference. CHRONOS [`heider2025chronos`] shows that tick-interrupt overhead on the ESP32-S3 is large enough to optimise, which supports driving the loop from a dedicated `gptimer`. ESP-IDF pins the Wi-Fi and LwIP tasks to Core 0 by default, and practitioners already put acquisition or flight control on one core and networking or video on the other ([`yordanov2025wheel`], [`mahbub2026uav`]), claiming this "minimizes interference" without measuring it. One open-source repository reports sub-microsecond cycle-to-cycle jitter on a Core 1 task under network load, but without full distributions or a memory dimension. We found no peer-reviewed measurement of whether pinning alone is enough.
 
 ## 3. The gap
 
@@ -68,7 +68,7 @@ The "to our knowledge" claim must be rechecked against the items in section 7 be
 
 ## 5. Hypotheses suggested by the literature
 
-- **H1 (pinning helps most against network load).** Moving the RT task off Core 0 (A to B) removes most Wi-Fi ISR and driver interference, following Behnke et al.
+- **H1 (pinning helps most against network load).** Moving the RT task off Core 0 (A to B) removes most Wi-Fi ISR and driver interference, following Behnke et al., and also removes the core-migration jitter reported by Arm et al. Running A with and without Wi-Fi load separates the two effects.
 - **H2 (pinning is not enough under PSRAM load).** In B, Core 0 inference over PSRAM still raises Core 1 jitter and WCET through the shared cache and SPI0 path, following Oliveira et al. and the Oído dual-core result.
 - **H3 (heap partitioning is necessary but not sufficient).** C reduces data-side interference, but Core 1 still misses in the shared instruction cache because its code runs from Flash.
 - **H4 (Flash writes break everything except D).** A Core 0 Flash write (NVS, OTA) causes Core 1 deadline misses in A to C, and none in D, following the ESP-IDF concurrency rules.
@@ -90,8 +90,7 @@ These come directly from the reviewed work and should be settled before firmware
 
 ## 7. Open items before submission
 
-- Read the full text of [`arm2022freertos`] (open access on ScienceDirect; it could not be fetched from here) and position against it.
-- Search IEEE Xplore and Google Scholar for ESP32-S3 papers from 2025 to 2026 on cache, PSRAM, or dual-core timing, since that literature is growing fast.
-- RP2040 and RP2350: a targeted search found no peer-reviewed dual-core interference study, which strengthens the gap, but recheck on Scholar.
-- Confirm the venue of [`blumschein2022differentiating`], the DOI of [`oliveira2023contention`], and the author list of [`diaz2018aurix`] (marked TODO in the BibTeX).
+- Read the full text of [`arm2022freertos`] for its exact jitter numbers and measurement method (only the abstract was available here). Use its numbers as the "migration only" reference point for Config A.
+- Before submission, rerun a Google Scholar search for ESP32-S3 timing papers from late 2026, since the field moves fast.
 - Pull exact ESP32-S3 cache geometry from the TRM for the hardware section.
+- All BibTeX entries now have verified metadata except the ESP32-S3 TRM (cite the exact version used) and Deng et al. (check for a published version of the arXiv paper).

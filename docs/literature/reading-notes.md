@@ -182,8 +182,19 @@ BibTeX keys refer to [`references.bib`](references.bib).
 - **Design takeaway:** The `gptimer` must be created from a task running on Core 1, or its ISR will land on Core 0. Use `CONFIG_GPTIMER_ISR_IRAM_SAFE` and `ESP_INTR_FLAG_IRAM` for Config D.
 
 ### Arm, Baštán, Mihálik, Bradáč 2022, "Measuring the Performance of FreeRTOS on ESP32 Multi-Core" `arm2022freertos`
-- **Status:** Metadata confirmed (IFAC-PapersOnLine 55(4), 292-297, IFAC PDES 2022). Full text not yet readable from here; it is open access on ScienceDirect, so download it locally and read it.
-- **Relevance:** The only peer-reviewed paper found that benchmarks FreeRTOS itself on the ESP32's two cores. Reviewers will expect it to be cited. From the title it measures OS-level performance on the classic ESP32; it is unlikely to cover PSRAM, Wi-Fi load, or a TinyML co-runner, but confirm that when reading.
+- **Status:** Abstract+ (abstract and keywords from the Brno University of Technology record; full text still to read). IFAC-PapersOnLine 55(4), 292-297, PDeS 2022.
+- **Platform:** ESP32-WROOM-32 (classic ESP32, dual Xtensa LX6), ESP-IDF FreeRTOS.
+- **Method:** Compares RTOS measurement techniques (non-invasive through to instrumented), defines performance parameters for an RTOS on multicore, and measures semaphore acquisition time and task period jitter.
+- **Findings (from the abstract):** When a task is forced to reschedule onto the other core, context-switch time and period jitter are "unexpectedly high" compared with single-core behaviour. The authors attribute the extra execution time to these core migrations.
+- **Limitations:** No network load, no PSRAM or Flash contention, no co-located compute workload; classic ESP32, not ESP32-S3.
+- **Relevance:** **Direct prior evidence for our Config A vs B comparison.** An unpinned (`tskNO_AFFINITY`) RT task can migrate between cores, and this paper shows migration itself adds jitter. So part of the A-to-B improvement should come from removing migration, separately from moving away from Wi-Fi. Our study extends their single-factor OS measurement to the full interference picture on the S3. Cite it in the introduction and when explaining Config A.
+- **Cited by:** Wang et al. 2026 (Sensors, ESP32 fertigation controller), which cites it only for background and does not discuss its results.
+
+### Heider, Hakert, Chen, Chen 2025, CHRONOS `heider2025chronos`
+- **Status:** Abstract+. arXiv 2503.01444.
+- **Platform:** ESP32-S3-DevKitC, single-core FreeRTOS 10.5.1 from ESP-IDF 5.2.1, using the chip's four hardware timers.
+- **Findings:** Spreading tasks across several hardware timers (each set to the GCD of its tasks' periods) instead of one tick cuts timer-interrupt overhead by up to about 10x for non-harmonic task sets.
+- **Relevance:** Shows that RTOS tick overhead on the ESP32-S3 is measurable and worth optimising, and supports our choice to drive the 1 kHz loop from a dedicated `gptimer` rather than the FreeRTOS tick. It is single-core, so it says nothing about cross-core interference.
 
 ### ESP-IDF issue #19358, cross-core cache freeze hang on ESP32-S3 `espidf_issue19358`
 - **Status:** Read (GitHub issue, open, ESP-IDF v5.5.6).
@@ -194,6 +205,11 @@ BibTeX keys refer to [`references.bib`](references.bib).
 - **Status:** Abstract+. IEEE ITSC 2025.
 - **Findings:** Wi-Fi on one core and data acquisition on the other; message gaps for a 7 ms sensor ranged from 5.0 to 9.0 ms at the receiver.
 - **Relevance:** An example of practitioners already using core partitioning on ESP32 without isolating memory or measuring on-chip jitter. Useful as motivation ("this pattern is common in practice, but nobody has measured whether it is enough").
+
+### Mahbub, Roy, Prince 2026, DIY UAV firmware on ESP32-S3 `mahbub2026uav`
+- **Status:** Abstract+. arXiv 2607.23220.
+- **Summary:** A 400 Hz flight-control loop on one ESP32-S3 core with telemetry and camera streaming (PSRAM buffering, UDP) on the other. The paper claims the dual-core split "minimizes interference" but reports no jitter numbers.
+- **Relevance:** A second practitioner example (with `yordanov2025wheel`) of exactly our Config B pattern, adopted without measurement. Good motivation sentence: "core partitioning is widely assumed to isolate control from networking on the ESP32-S3, but this assumption has not been tested."
 
 ### Open-source and grey literature
 - `Goncalvs98/rtos-telemetry-benchmarks` (GitHub): ESP32 Core 1 1 kHz task, reports 0.38 µs cycle-to-cycle jitter and 264 ns SPSC IPC latency under Core 0 network load. Work in progress, no full distributions or memory dimension. Cite as related artefact only, not as evidence.
