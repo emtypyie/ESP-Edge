@@ -156,7 +156,7 @@ def validate(build_dir: Path, out: Path, timeout_boot=60.0) -> int:
             try:
                 link = BoardLink(f"socket://127.0.0.1:{port}", timeout=0.5)
                 break
-            except Exception:
+            except OSError:  # serial.SerialException is an OSError
                 time.sleep(0.2)
         if link is None or not link.wait_ready(timeout=timeout_boot):
             print("FAIL: no READY from the firmware in QEMU")
