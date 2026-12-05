@@ -18,7 +18,7 @@ Behnke et al. [`behnke2020interrupting`] measured this on the original ESP32. La
 
 ### 2.2 Shared Flash and memory paths cause order-of-magnitude slowdowns on dual-core MCUs
 
-Oliveira et al. [`oliveira2023contention`] showed on a dual Cortex-M33 MCU (Musca-A1) that contention on QSPI Flash causes up to about 15x slowdown and bus-matrix contention up to about 34x, while giving each core its own memory removes most of it. Díaz et al. [`diaz2018aurix`] model the same problem for the AURIX automotive MCU. Two 2026 ESP32-S3 papers give indirect evidence for our platform: Varela Sánchez and Martín-Coello Juárez [`varela2026oido`] measured about 3,800 MB/s from internal SRAM against 89 MB/s from PSRAM and 32 MB/s from Flash, with PSRAM and Flash sharing one 64 KB data cache, and found that splitting an inference across both cores gave no speed-up because the cores contend for memory. Yadav [`yadav2026synthetic`] reports about 150 ms MobileNetV2 inference on the same N16R8 board, with the tensor arena placed in either SRAM or PSRAM.
+Oliveira et al. [`oliveira2023contention`] showed on a dual Cortex-M33 MCU (Musca-A1) that contention on QSPI Flash causes up to about 15x slowdown and bus-matrix contention up to about 34x, while giving each core its own memory removes most of it. Their ECRTS 2024 follow-up [`oliveira2024reality`] extended this to three commercial MCUs (NXP LPC55S69, Infineon PSoC 6, STM32L4), found worst-case slowdowns in the thousands when DMA and bus priorities are added, named Flash and its controller as the main source, and proposed µTPArtc, a run-time monitor that pauses the co-runner when the critical task falls behind. Díaz et al. [`diaz2018aurix`] model the same problem for the AURIX automotive MCU. Two 2026 ESP32-S3 papers give indirect evidence for our platform: Varela Sánchez and Martín-Coello Juárez [`varela2026oido`] measured about 3,800 MB/s from internal SRAM against 89 MB/s from PSRAM and 32 MB/s from Flash, with PSRAM and Flash sharing one 64 KB data cache, and found that splitting an inference across both cores gave no speed-up because the cores contend for memory. Yadav [`yadav2026synthetic`] reports about 150 ms MobileNetV2 inference on the same N16R8 board, with the tensor arena placed in either SRAM or PSRAM.
 
 Espressif's own documentation [`espidf_flashconcurrency`] adds a channel that is easy to miss: any SPI1 Flash erase or write **disables the cache on both cores**, suspends tasks on both cores, and lets only IRAM-safe ISRs run. So a single NVS write on Core 0 can stall a Core 1 control loop for milliseconds unless the loop's ISR, code, and data are all in internal memory.
 
@@ -37,6 +37,7 @@ The survey by Lugo et al. [`lugo2022survey`] groups mitigation by resource: memo
 | C | Memory partitioning (PALLOC) | `MALLOC_CAP_INTERNAL` vs `MALLOC_CAP_SPIRAM` heaps |
 | D | Cache locking and PREM-style local execution | `IRAM_ATTR`, `DRAM_ATTR`, IRAM-safe ISR |
 | (future) | Bandwidth regulation (MemGuard) | Not directly possible; could approximate by duty-cycling the AI task |
+| (future) | Run-time co-runner throttling (µTPArtc [`oliveira2024reality`]) | Core 1 milestone checks with the cycle counter that suspend the Core 0 AI task when slack runs out |
 
 ### 2.4 Mixed-criticality theory needs per-mode WCETs that MCUs rarely report
 
@@ -54,10 +55,10 @@ ESP-IDF pins the Wi-Fi and LwIP tasks to Core 0 by default, and practitioners al
 
 Putting the themes together:
 
-1. **Platform gap.** MCU contention studies cover Musca-A1 and AURIX. None covers the ESP32-S3, whose two cores share one cache in front of both XIP Flash and Octal PSRAM, and where Flash writes disable that cache for both cores.
+1. **Platform gap.** MCU contention studies cover Cortex-M parts (Musca-A1, LPC55S69, PSoC 6, STM32L4) and AURIX. The only ESP32 multicore paper we found [`arm2022freertos`] benchmarks the OS on the classic ESP32. None covers the ESP32-S3, whose two cores share one cache in front of both XIP Flash and Octal PSRAM, and where Flash writes disable that cache for both cores.
 2. **Workload gap.** Prior work studies one interference source at a time: network (Behnke), synthetic memory interferers (Oliveira), or DNN-to-DNN scheduling (RT-MDM). None combines a 1 kHz control loop, INT8 inference over PSRAM, and Wi-Fi flooding on the same chip.
 3. **Mitigation gap.** Mitigation research targets hardware features (PMUs, coloured caches, hypervisors) that MCUs lack. There is no evaluated, incremental, toolchain-only isolation recipe for a commodity dual-core MCU, with the contribution of each step quantified.
-4. **Metric gap.** MCU contention papers report slowdown ratios of benchmarks; network papers report lateness. None reports the full set that a control engineer needs: period jitter distribution, WCET, deadline-miss rate, and the throughput cost to the non-critical side.
+4. **Metric gap.** MCU contention papers, including [`oliveira2024reality`], report slowdown ratios of benchmarks; network papers report lateness. None reports the full set that a control engineer needs: period jitter distribution, WCET, deadline-miss rate, and the throughput cost to the non-critical side.
 
 ## 4. Draft novelty statement
 
@@ -77,7 +78,7 @@ The "to our knowledge" claim must be rechecked against the items in section 7 be
 
 These come directly from the reviewed work and should be settled before firmware is written.
 
-1. **Add a Flash-write stressor** (periodic NVS commit or a dummy OTA partition write on Core 0) as a separate stress condition. It is the sharpest test that separates C from D (H4).
+1. **Add a Flash-write stressor (approved, see [../experiment-plan.md](../experiment-plan.md), S4)** (periodic NVS commit or a dummy OTA partition write on Core 0) as a separate stress condition. It is the sharpest test that separates C from D (H4).
 2. **Create the `gptimer` from a Core 1 task**, because ESP-IDF allocates an interrupt on the calling core. In D, also enable `CONFIG_GPTIMER_ISR_IRAM_SAFE` and keep the ISR and everything it calls in IRAM.
 3. **"Lock-free FreeRTOS ring buffers" needs care.** ESP-IDF's `ringbuf` and FreeRTOS stream and message buffers use critical sections, which on ESP32-S3 are cross-core spinlocks. That is a hidden coupling channel of the kind Deng et al. describe. For C and D, use a custom single-producer single-consumer ring in DRAM with atomic head and tail indices, and treat the ESP-IDF ring buffer as a separate variant if desired.
 4. **Record two timestamps per cycle** (ISR entry and task start) so that interrupt latency and task-release jitter can be separated, and consider `esp_cpu_get_cycle_count()` for sub-microsecond resolution alongside `esp_timer_get_time()`.
@@ -89,8 +90,8 @@ These come directly from the reviewed work and should be settled before firmware
 
 ## 7. Open items before submission
 
-- Retrieve and read "Measuring the Performance of FreeRTOS on ESP32 Multi-Core" (title found, full text and authors not yet confirmed).
+- Read the full text of [`arm2022freertos`] (open access on ScienceDirect; it could not be fetched from here) and position against it.
 - Search IEEE Xplore and Google Scholar for ESP32-S3 papers from 2025 to 2026 on cache, PSRAM, or dual-core timing, since that literature is growing fast.
-- Check RP2040 and RP2350 dual-core real-time papers as a second MCU family for comparison.
-- Confirm the venue of [`blumschein2022differentiating`] and the DOI of [`oliveira2023contention`] (marked in the BibTeX).
+- RP2040 and RP2350: a targeted search found no peer-reviewed dual-core interference study, which strengthens the gap, but recheck on Scholar.
+- Confirm the venue of [`blumschein2022differentiating`], the DOI of [`oliveira2023contention`], and the author list of [`diaz2018aurix`] (marked TODO in the BibTeX).
 - Pull exact ESP32-S3 cache geometry from the TRM for the hardware section.

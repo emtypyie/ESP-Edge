@@ -47,6 +47,13 @@ BibTeX keys refer to [`references.bib`](references.bib).
 - **Limitations:** One platform, two benchmarks, synthetic interferers. The proposed run-time mitigation (milestone monitor that throttles the interfering core) was not evaluated.
 - **Relevance:** **This is the closest work on the memory side.** It proves that low-end dual-core MCUs suffer order-of-magnitude slowdowns from shared Flash and bus paths, and that keeping each core in separate memory removes most of it. That is exactly the hypothesis behind our Config C and D. Our differences: (a) ESP32-S3, whose cores share one cache controller and one SPI0 path to both Flash and Octal PSRAM; (b) a realistic workload mix (control loop, INT8 inference, Wi-Fi) instead of synthetic kernels; (c) end-to-end RT metrics (period jitter, deadline misses) rather than slowdown ratios; (d) an evaluated, incremental mitigation ladder.
 
+### Oliveira, Chen, Pinto, Mancuso 2024, "Shared Resource Contention in MCUs: A Reality Check and the Quest for Timeliness" `oliveira2024reality`
+- **Status:** Read. ECRTS 2024, LIPIcs 298, 5:1-5:25.
+- **Platforms:** NXP LPC55S69 (dual Cortex-M33), Infineon CY8C63x6 (Cortex-M4 + M0+), STM32L4 (single Cortex-M4 with DMA).
+- **Method:** Embench victim on one core, memory-intensive co-runner on the other, in "common" and "catastrophic" setups (adding DMA and bus-priority changes). Proposes µTPArtc: offline milestone graph from the unmodified binary, online checks via hardware breakpoints and the DWT cycle counter, pausing the co-runner when the victim falls behind.
+- **Findings:** Worst-case slowdown about 3,800x on the dual-M33 board (victim nearly stalled), 4.67x on the Infineon part, about 1,390x on the STM32L4 under DMA. Flash and its controller (and cache size) are the main sources. µTPArtc holds the victim near a 1.3x slowdown set-point with about 1% average overhead and 1.3 KiB of code.
+- **Relevance:** **The strongest prior work on MCU contention and the paper most likely to be cited by reviewers against us.** It is the journal-quality follow-up to `oliveira2023contention`. Our differences: (a) ESP32-S3 (Xtensa LX7, shared cache in front of XIP Flash and Octal PSRAM, Wi-Fi on-chip), not Cortex-M; (b) a realistic workload mix with a periodic hard real-time loop instead of Embench throughput; (c) static, toolchain-only isolation (A to D) rather than run-time co-runner throttling. µTPArtc is a natural "Config E" to discuss as future work, since ESP32-S3 also has a cycle counter and debug breakpoints.
+
 ### Díaz et al. 2018, "Modelling Multicore Contention on the AURIX TC27x" `diaz2018aurix`
 - **Status:** Abstract+. DAC 2018.
 - **Summary:** Contention model for the Infineon AURIX automotive MCU that uses performance-monitor counters and the task's access profile to give tighter WCET bounds than fully time-composable worst-case assumptions.
@@ -174,9 +181,14 @@ BibTeX keys refer to [`references.bib`](references.bib).
 - **Key facts:** Tasks can be pinned or left unpinned (`tskNO_AFFINITY`). Interrupts are allocated on the core that calls `esp_intr_alloc`. The scheduler and critical sections use cross-core spinlocks.
 - **Design takeaway:** The `gptimer` must be created from a task running on Core 1, or its ISR will land on Core 0. Use `CONFIG_GPTIMER_ISR_IRAM_SAFE` and `ESP_INTR_FLAG_IRAM` for Config D.
 
-### "Measuring the Performance of FreeRTOS on ESP32 Multi-Core" `esp32freertosperf`
-- **Status:** To retrieve. Found by title only; authors and venue not confirmed in this pass.
-- **Action:** Find it on IEEE Xplore or Google Scholar and read it before submission. It may be a prior evaluation of ESP32 dual-core FreeRTOS that reviewers will expect us to cite.
+### Arm, Baštán, Mihálik, Bradáč 2022, "Measuring the Performance of FreeRTOS on ESP32 Multi-Core" `arm2022freertos`
+- **Status:** Metadata confirmed (IFAC-PapersOnLine 55(4), 292-297, IFAC PDES 2022). Full text not yet readable from here; it is open access on ScienceDirect, so download it locally and read it.
+- **Relevance:** The only peer-reviewed paper found that benchmarks FreeRTOS itself on the ESP32's two cores. Reviewers will expect it to be cited. From the title it measures OS-level performance on the classic ESP32; it is unlikely to cover PSRAM, Wi-Fi load, or a TinyML co-runner, but confirm that when reading.
+
+### ESP-IDF issue #19358, cross-core cache freeze hang on ESP32-S3 `espidf_issue19358`
+- **Status:** Read (GitHub issue, open, ESP-IDF v5.5.6).
+- **Summary:** When one core maps or unmaps Flash (which freezes the external-memory cache) while the other core calls `esp_cache_msync()` on a PSRAM buffer, the first core hits an interrupt watchdog timeout. A proposed fix (hold the cache-sync lock across the freeze) is not merged.
+- **Relevance:** Live evidence that the shared cache is a cross-core coupling point in ESP-IDF, beyond plain Flash writes. Supports adding `esp_partition_mmap` and cache-sync operations to the S4 stress family, and pinning the ESP-IDF version in the paper.
 
 ### Yordanov et al. 2025, wheel sensor on ESP32 `yordanov2025wheel`
 - **Status:** Abstract+. IEEE ITSC 2025.
