@@ -7,6 +7,8 @@
  *
  *   PING                     -> PONG
  *   INFO                     -> #INFO key=value ...
+ *   SSID <name> / PASS <pw> / MQTT <uri>  -> stage Wi-Fi and broker settings
+ *   SAVE                     -> store them in NVS and reboot (prebuilt binaries need no recompile)
  *   RUN key=value ...        -> #ARMED ..., then after the run the dump:
  *                               #BEGIN, #META, #TABLE <name> + CSV rows, #END
  *
@@ -16,7 +18,7 @@
  *   ai=none|kws|ic|vww|fft|sweep [vww when the stress includes AI]
  *   ws_kb=<n> [256] (fft/sweep buffer)   gap_ms=<n> [10] (idle time between AI jobs)
  *   flash=nvs|ota|both [both]   flash_ms=<n> [100]
- *   mqtt=<uri> [CONFIG_BENCH_MQTT_URI]   tele_ms=<n> [20]
+ *   mqtt=<uri> [MQTT from NVS, else CONFIG_BENCH_MQTT_URI]   tele_ms=<n> [20]
  *
  * Nothing is printed while a run is recording.
  */
@@ -41,6 +43,7 @@
 #include "esp_log.h"
 #include "esp_memory_utils.h"
 #include "esp_psram.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
@@ -103,7 +106,7 @@ static void params_default(run_params_t *p)
     p->gap_ms = 10;
     p->flash_mode = FLASH_MODE_NVS | FLASH_MODE_OTA;
     p->flash_ms = 100;
-    strlcpy(p->mqtt, CONFIG_BENCH_MQTT_URI, sizeof(p->mqtt));
+    strlcpy(p->mqtt, net_default_mqtt(), sizeof(p->mqtt));
     p->tele_ms = 20;
 }
 
@@ -374,6 +377,8 @@ static void console_task(void *arg)
 {
     (void)arg;
     static char line[256];
+    static char ssid[33], pass[65], mqtt[128];
+    static bool have_ssid, have_pass, have_mqtt;
     for (;;) {
         if (!fgets(line, sizeof(line), stdin)) {
             vTaskDelay(pdMS_TO_TICKS(10));
@@ -390,6 +395,25 @@ static void console_task(void *arg)
             heap_snap(&h);
             printf("#TABLE heap\n" HEAP_HEADER);
             print_heap("idle", &h);
+        } else if (!strncmp(line, "SSID ", 5)) {
+            strlcpy(ssid, line + 5, sizeof(ssid));
+            have_ssid = true;
+            printf("#OK ssid staged\n");
+        } else if (!strncmp(line, "PASS ", 5) || !strcmp(line, "PASS")) {
+            strlcpy(pass, line[4] ? line + 5 : "", sizeof(pass));
+            have_pass = true;
+            printf("#OK password staged\n");
+        } else if (!strncmp(line, "MQTT ", 5)) {
+            strlcpy(mqtt, line + 5, sizeof(mqtt));
+            have_mqtt = true;
+            printf("#OK mqtt staged\n");
+        } else if (!strcmp(line, "SAVE")) {
+            const esp_err_t e = net_save_credentials(have_ssid ? ssid : NULL, have_pass ? pass : NULL,
+                                                     have_mqtt ? mqtt : NULL);
+            printf("#SAVED %s, rebooting\n", esp_err_to_name(e));
+            fflush(stdout);
+            vTaskDelay(pdMS_TO_TICKS(200));
+            esp_restart();
         } else if (!strncmp(line, "RUN", 3)) {
             do_run(line + 3);
         } else if (line[0]) {

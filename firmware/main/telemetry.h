@@ -27,4 +27,7 @@ bool net_mqtt_connected(void);
 void telemetry_enable(bool on, uint32_t period_ms);
 void telemetry_kick(int32_t job, uint32_t latency_us, int32_t result);
 void net_get_stats(net_stats_t *s);
+/* Store Wi-Fi/MQTT settings in NVS (NULL = leave unchanged). Applied at next boot. */
+esp_err_t net_save_credentials(const char *ssid, const char *pass, const char *mqtt);
+const char *net_default_mqtt(void);
 void net_reset_stats(void);

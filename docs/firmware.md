@@ -38,6 +38,14 @@ idf.py -B build/D -DBENCH=D build flash -p /dev/ttyUSB0
 python tools/check_iram.py build/D/esp_edge_bench.elf      # must print OK for D
 ```
 
+**Without installing ESP-IDF:** download the `firmware-<X>` artifact from a CI run (or a merged `espedge_config_<X>.bin`), then flash and set Wi-Fi over UART. Credentials are stored in NVS, so prebuilt binaries need no rebuild:
+
+```bash
+pip install esptool
+esptool --chip esp32s3 -p COM5 -b 921600 write-flash 0x0 espedge_config_D.bin      # merged image
+python -m espedge wifi --port COM5 --ssid "lab-ap" --password "..." --mqtt mqtt://192.168.1.10:1883
+```
+
 Use the board's **UART** port (USB-UART bridge), not the native USB port: the console runs at 921600 baud on UART0. Each config has its own build directory and its own `sdkconfig`, so switching configs never mixes settings. Dependencies (esp-dsp 1.8.2, esp-tflite-micro 1.4.4, esp-nn 1.6.0) are pinned in `main/idf_component.yml`.
 
 ## What differs between configs

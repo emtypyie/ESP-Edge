@@ -1,5 +1,6 @@
 """Command line: python -m espedge <command> ...
 
+  wifi      store Wi-Fi/MQTT settings on the board (no rebuild needed)
   run       run a stress campaign on a connected board (UART + optional flood)
   flood     flood the board's IP by hand (Ctrl-C to stop)
   analyze   compute metrics, write summary tables and IEEE figures
@@ -60,6 +61,28 @@ def cmd_run(a):
         print(f"    {run.meta.get('rows')} cycles -> {d}")
         link.wait_ready(timeout=10, poke=False)
         time.sleep(a.pause)
+    link.close()
+    return 0
+
+
+def cmd_wifi(a):
+    from .link import BoardLink
+
+    link = BoardLink(a.port, a.baud)
+    if not link.wait_ready(timeout=20):
+        print("board did not answer READY; check port/baud", file=sys.stderr)
+        return 2
+    link.send(f"SSID {a.ssid}")
+    link.send(f"PASS {a.password}")
+    if a.mqtt:
+        link.send(f"MQTT {a.mqtt}")
+    link.send("SAVE")
+    if not link.wait_ready(timeout=40, poke=False):
+        print("board did not come back after reboot", file=sys.stderr)
+        return 2
+    print(f"saved; board rebooted as config {link.config} with IP {link.ip}")
+    if link.ip == "0.0.0.0":
+        print("Wi-Fi did not connect: check SSID/password (2.4 GHz only)")
     link.close()
     return 0
 
@@ -157,6 +180,14 @@ def build_parser():
     r.add_argument("--pause", type=float, default=2.0, help="seconds between runs")
     r.add_argument("--reset", action="store_true", help="reset the board before the campaign")
     r.set_defaults(fn=cmd_run)
+
+    w = sub.add_parser("wifi", help="store Wi-Fi (and MQTT) settings on the board")
+    w.add_argument("--port", required=True)
+    w.add_argument("--baud", type=int, default=921600)
+    w.add_argument("--ssid", required=True)
+    w.add_argument("--password", default="")
+    w.add_argument("--mqtt", help="default broker URI, e.g. mqtt://192.168.1.10:1883")
+    w.set_defaults(fn=cmd_wifi)
 
     f = sub.add_parser("flood", help="flood the board by hand")
     f.add_argument("ip")

@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "mqtt_client.h"
+#include "nvs.h"
 
 static const char *TAG = "net";
 
@@ -46,10 +47,51 @@ static void wifi_handler(void *arg, esp_event_base_t base, int32_t id, void *dat
     }
 }
 
+/* Credentials: NVS (set over UART with SSID/PASS/SAVE) first, else Kconfig. */
+static void load_str(nvs_handle_t h, const char *key, char *out, size_t n, const char *fallback)
+{
+    size_t len = n;
+    if (!h || nvs_get_str(h, key, out, &len) != ESP_OK || !out[0]) {
+        strlcpy(out, fallback, n);
+    }
+}
+
+esp_err_t net_save_credentials(const char *ssid, const char *pass, const char *mqtt)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open("bench", NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    if (ssid) err |= nvs_set_str(h, "ssid", ssid);
+    if (pass) err |= nvs_set_str(h, "pass", pass);
+    if (mqtt) err |= nvs_set_str(h, "mqtt", mqtt);
+    err |= nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
+
+static char s_ssid[33], s_pass[65], s_mqtt_default[128];
+
+const char *net_default_mqtt(void)
+{
+    return s_mqtt_default;
+}
+
 static esp_err_t wifi_start(void)
 {
-    if (strlen(CONFIG_BENCH_WIFI_SSID) == 0) {
-        ESP_LOGW(TAG, "no SSID configured: running without Wi-Fi");
+    nvs_handle_t h = 0;
+    if (nvs_open("bench", NVS_READONLY, &h) != ESP_OK) {
+        h = 0;
+    }
+    load_str(h, "ssid", s_ssid, sizeof(s_ssid), CONFIG_BENCH_WIFI_SSID);
+    load_str(h, "pass", s_pass, sizeof(s_pass), CONFIG_BENCH_WIFI_PASSWORD);
+    load_str(h, "mqtt", s_mqtt_default, sizeof(s_mqtt_default), CONFIG_BENCH_MQTT_URI);
+    if (h) {
+        nvs_close(h);
+    }
+    if (strlen(s_ssid) == 0) {
+        ESP_LOGW(TAG, "no SSID configured (send SSID/PASS/SAVE over UART): running without Wi-Fi");
         return ESP_ERR_NOT_FOUND;
     }
     ESP_ERROR_CHECK(esp_netif_init());
@@ -60,8 +102,8 @@ static esp_err_t wifi_start(void)
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_handler, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_handler, NULL));
     wifi_config_t wc = {0};
-    strlcpy((char *)wc.sta.ssid, CONFIG_BENCH_WIFI_SSID, sizeof(wc.sta.ssid));
-    strlcpy((char *)wc.sta.password, CONFIG_BENCH_WIFI_PASSWORD, sizeof(wc.sta.password));
+    strlcpy((char *)wc.sta.ssid, s_ssid, sizeof(wc.sta.ssid));
+    strlcpy((char *)wc.sta.password, s_pass, sizeof(wc.sta.password));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wc));
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
@@ -243,8 +285,8 @@ esp_err_t net_init(void)
     esp_err_t err = wifi_start();
     if (err == ESP_OK) {
         xTaskCreatePinnedToCore(udp_sink_task, "udp_sink", 4096, NULL, PRIO_UDP_SINK, NULL, APP_CORE);
-        if (strlen(CONFIG_BENCH_MQTT_URI)) {
-            net_mqtt_use(CONFIG_BENCH_MQTT_URI);
+        if (s_mqtt_default[0]) {
+            net_mqtt_use(s_mqtt_default);
         }
     }
     xTaskCreatePinnedToCore(telemetry_task, "telemetry", 4096, NULL, PRIO_TELEMETRY, &s_tele_task, APP_CORE);
