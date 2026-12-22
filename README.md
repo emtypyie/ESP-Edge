@@ -64,7 +64,7 @@ Each configuration is a separate firmware build. They form a ladder: every step 
 | LwIP `tcpip` and MQTT tasks | ESP-IDF default (no affinity) | Core 0 | Core 0 | Core 0 |
 | gptimer interrupt | Core 0 | Core 1 | Core 1 | Core 1 |
 | RT working set (24 KB) | `malloc()`, lands in PSRAM | same | `MALLOC_CAP_INTERNAL` | same |
-| AI arena and FFT buffers | default heap, lands in PSRAM | same | `MALLOC_CAP_SPIRAM` | same |
+| AI arena and FFT buffers | `malloc()`, lands in PSRAM | same | `MALLOC_CAP_SPIRAM` | same |
 | Model weights | Flash (XIP) | Flash | copied to PSRAM | PSRAM |
 | RT to app channel | FreeRTOS queue | queue | lock-free SPSC ring in internal RAM | SPSC ring |
 | RT code and tables | Flash | Flash | Flash | `IRAM_ATTR` / `DRAM_ATTR` |

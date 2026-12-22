@@ -56,7 +56,7 @@ Use the board's **UART** port (USB-UART bridge), not the native USB port: the co
 | gptimer interrupt allocated on | Core 0 (created from Core 0, as app_main would) | Core 1 | Core 1 | Core 1 |
 | LwIP `tcpip` task, MQTT task | ESP-IDF default (**no affinity**) | Core 0 | Core 0 | Core 0 |
 | RT working set (`rt_ws_kb`, default 24 KB) | `malloc()` -> PSRAM (above the 16 KB `SPIRAM_MALLOC_ALWAYSINTERNAL` threshold) | same | `MALLOC_CAP_INTERNAL` | same |
-| AI arena, FFT and sweep buffers | default heap (`aligned_alloc()`, same threshold as `malloc()`) -> PSRAM above 16 KB; the 8 KB FFT work frame stays internal | same | `MALLOC_CAP_SPIRAM` | same |
+| AI arena, FFT and sweep buffers | default heap (`MALLOC_CAP_DEFAULT`) -> PSRAM at any size | same | `MALLOC_CAP_SPIRAM` | same |
 | AI model weights | read from Flash (XIP rodata) | same | copied to PSRAM | same |
 | RT <-> app channel | FreeRTOS queue | queue | SPSC ring (internal RAM) | SPSC ring |
 | RT code / constant tables | Flash | Flash | Flash | IRAM / DRAM (`IRAM_ATTR`, `DRAM_ATTR`) |
