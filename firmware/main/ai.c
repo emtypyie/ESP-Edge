@@ -43,9 +43,11 @@ const char *ai_kind_str(ai_kind_t k)
 
 static void *ai_alloc(size_t sz, bool partition)
 {
-    /* C/D: explicitly PSRAM. A/B: default malloc (large blocks go to PSRAM
-     * because of CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL). */
-    return partition ? heap_caps_aligned_alloc(16, sz, MALLOC_CAP_SPIRAM) : heap_caps_aligned_alloc(16, sz, MALLOC_CAP_DEFAULT);
+    /* C/D: explicitly PSRAM. A/B: the default heap, with malloc()'s placement
+     * rule (PSRAM above CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL). Do not use
+     * heap_caps_aligned_alloc(.., MALLOC_CAP_DEFAULT) here: it ignores that
+     * threshold and tries internal RAM first for every size. */
+    return partition ? heap_caps_aligned_alloc(16, sz, MALLOC_CAP_SPIRAM) : aligned_alloc(16, sz);
 }
 
 static int32_t run_fft(void)

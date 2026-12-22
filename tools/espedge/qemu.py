@@ -39,6 +39,8 @@ SCENARIO = [
     ("stress=S1 secs=3 ai=vww gap_ms=5", {"ai_jobs": True}),
     ("stress=S1 secs=2 ai=fft ws_kb=64 gap_ms=5", {"ai_jobs": True}),
     ("stress=S1 secs=2 ai=sweep ws_kb=128 gap_ms=5", {"ai_jobs": True}),
+    # Just above the 16 KB malloc threshold: must still be in PSRAM in A and B.
+    ("stress=S1 secs=2 ai=sweep ws_kb=24 gap_ms=5", {"ai_jobs": True}),
     ("stress=S4 secs=2 flash=both flash_ms=50", {"flash_ops": True}),
     ("stress=S5 secs=2 ai=kws flash=nvs", {"ai_jobs": True, "flash_ops": True}),
     ("stress=S4 secs=2 exec=isr flash=both flash_ms=50", {"flash_ops": True, "isr": True}),

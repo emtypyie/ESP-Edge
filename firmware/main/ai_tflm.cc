@@ -5,6 +5,7 @@
 #if CONFIG_BENCH_ENABLE_TFLM
 
 #include <new>
+#include <stdlib.h>
 #include <string.h>
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -72,7 +73,7 @@ extern "C" esp_err_t tflm_prepare(ai_kind_t kind, bool partition, ai_footprint_t
         model_data = s_model_copy;
     }
     s_arena = (uint8_t *)(partition ? heap_caps_aligned_alloc(16, kArenaBytes, MALLOC_CAP_SPIRAM)
-                                    : heap_caps_aligned_alloc(16, kArenaBytes, MALLOC_CAP_DEFAULT));
+                                    : aligned_alloc(16, kArenaBytes));  // same placement rule as malloc()
     if (!s_arena) {
         tflm_release();
         return ESP_ERR_NO_MEM;

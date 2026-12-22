@@ -64,7 +64,7 @@ Each configuration is a separate firmware build. They form a ladder: every step 
 | LwIP `tcpip` and MQTT tasks | ESP-IDF default (no affinity) | Core 0 | Core 0 | Core 0 |
 | gptimer interrupt | Core 0 | Core 1 | Core 1 | Core 1 |
 | RT working set (24 KB) | `malloc()`, lands in PSRAM | same | `MALLOC_CAP_INTERNAL` | same |
-| AI arena and FFT buffers | `malloc()`, lands in PSRAM | same | `MALLOC_CAP_SPIRAM` | same |
+| AI arena and FFT buffers | default heap, lands in PSRAM | same | `MALLOC_CAP_SPIRAM` | same |
 | Model weights | Flash (XIP) | Flash | copied to PSRAM | PSRAM |
 | RT to app channel | FreeRTOS queue | queue | lock-free SPSC ring in internal RAM | SPSC ring |
 | RT code and tables | Flash | Flash | Flash | `IRAM_ATTR` / `DRAM_ATTR` |
@@ -228,7 +228,7 @@ ESP-Edge/
 
 1. **firmware**: builds configs A to D with ESP-IDF v5.5.6, runs `idf.py size` and `check_iram.py`, and produces a merged single-file image per config.
 2. **tools**: `ruff`, `pytest`, and an end-to-end smoke test of `simulate` → `analyze` on synthetic data.
-3. **qemu**: boots each build in Espressif's QEMU (`esp32s3`, 8 MB octal PSRAM) and runs nine short scenarios. It checks the config letter, task priorities and cores, IPC backend, memory placement, exactly `secs × 1000` trace rows with no drops, the ISR-mode flag, AI jobs and Flash operations without errors.
+3. **qemu**: boots each build in Espressif's QEMU (`esp32s3`, 8 MB octal PSRAM) and runs ten short scenarios. It checks the config letter, task priorities and cores, IPC backend, memory placement, exactly `secs × 1000` trace rows with no drops, the ISR-mode flag, AI jobs and Flash operations without errors.
 4. **release** (on `main` and `v*` tags): collects all images, ELFs and checksums into the `espedge-firmware-all` artifact; a `v*` tag also publishes a GitHub release.
 
 QEMU has no cache, bus or Wi-Fi model and does not reproduce the chip's instruction timing. It validates function only. Runs from QEMU are tagged `simulator=qemu` and watermarked, and none of their numbers are results.
