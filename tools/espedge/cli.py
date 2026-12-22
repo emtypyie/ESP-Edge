@@ -34,6 +34,7 @@ def cmd_run(a):
     print(f"board: config {link.config}, ip {link.ip}")
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     log = (out / "campaign.jsonl").open("a")
+    failed = suspect = 0
     plan = [(s, e, r) for r in range(a.repeats) for s in a.stress for e in a.exec]
     for k, (stress, exec_mode, rep) in enumerate(plan, 1):
         run_id = f"{link.config}-{stress}-{exec_mode}-r{rep}-{stamp}"
@@ -49,21 +50,37 @@ def cmd_run(a):
         print(f"[{k}/{len(plan)}] {run_id}" + (f" (flood {a.flood})" if flood else ""))
         try:
             text = link.run(args, on_begin=lambda _l, f=flood: f and f.halt(),
-                            timeout=a.secs + 120)
+                            timeout=a.secs + 120,
+                            # warm-up + the firmware's own 5 s overtime limit + margin
+                            quiet_after=a.secs + 8, on_quiet=flood.halt if flood else None)
+            run = protocol.parse_dump(text)
+        except (TimeoutError, RuntimeError, ValueError) as e:
+            failed += 1
+            print(f"    FAILED: {e}")
+            log.write(json.dumps({"id": run_id, "failed": str(e)}) + "\n")
+            log.flush()
+            link.wait_ready(timeout=40)
+            continue
         finally:
             if flood:
                 flood.halt()
-        run = protocol.parse_dump(text)
         extra = {"host_time": stamp, "repeat": rep}
         extra.update(flood.describe() if flood else {"flood": "none"})
+        run.meta.update(extra)
+        problems = protocol.check_run(run)
+        extra["problems"] = "; ".join(problems)
         d = protocol.save_run(run, out, extra)
         log.write(json.dumps({"id": run_id, "dir": str(d), **extra}) + "\n")
         log.flush()
         print(f"    {run.meta.get('rows')} cycles -> {d}")
+        for msg in problems:
+            print(f"    CHECK: {msg}")
+        suspect += bool(problems)
         link.wait_ready(timeout=10, poke=False)
         time.sleep(a.pause)
     link.close()
-    return 0
+    print(f"done: {len(plan)} runs, {failed} failed, {suspect} with CHECK warnings")
+    return 1 if failed or suspect else 0
 
 
 def cmd_wifi(a):
@@ -78,6 +95,10 @@ def cmd_wifi(a):
     if a.mqtt:
         link.send(f"MQTT {a.mqtt}")
     link.send("SAVE")
+    # Every command is answered with a READY line, so skip those until the reboot.
+    if not link.wait_line("#SAVED"):
+        print("board did not confirm SAVE", file=sys.stderr)
+        return 2
     if not link.wait_ready(timeout=40, poke=False):
         print("board did not come back after reboot", file=sys.stderr)
         return 2
@@ -145,6 +166,11 @@ def cmd_analyze(a):
             fn(runs, out / name)
     print(agg.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
     print("\nwrote:", ", ".join(sorted(p.name for p in out.iterdir())))
+    flagged = [r for r in runs if r.meta.get("problems")]
+    if flagged:
+        print(f"NOTE: {len(flagged)} runs carry CHECK warnings and are included above; repeat or remove them:")
+        for r in flagged:
+            print(f"  {r.id}: {r.meta['problems']}")
     if synthetic:
         print("NOTE: input contains SYNTHETIC runs; figures are watermarked.")
     if any(r.meta.get("simulator") for r in runs):

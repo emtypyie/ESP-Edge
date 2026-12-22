@@ -48,7 +48,8 @@ def _udp(ip, port, size, rate, stop, counter):
         except OSError:
             time.sleep(0.001)
         wait()
-    counter.value += n
+    with counter.get_lock():
+        counter.value += n
 
 
 def _checksum(b):
@@ -64,7 +65,7 @@ def _icmp(ip, size, rate, stop, counter):
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)
     except PermissionError:
-        print("[flood] icmp: needs root or CAP_NET_RAW; skipping")
+        print("[flood] icmp: needs root (Linux) or an Administrator terminal (Windows); skipping")
         return
     wait = _pace(rate)
     ident = os.getpid() & 0xFFFF
@@ -80,7 +81,8 @@ def _icmp(ip, size, rate, stop, counter):
             time.sleep(0.001)
         seq += 1
         wait()
-    counter.value += n
+    with counter.get_lock():
+        counter.value += n
 
 
 def _mqtt(broker, size, rate, stop, counter):
@@ -103,7 +105,8 @@ def _mqtt(broker, size, rate, stop, counter):
         wait()
     c.loop_stop()
     c.disconnect()
-    counter.value += n
+    with counter.get_lock():
+        counter.value += n
 
 
 class Flood:
