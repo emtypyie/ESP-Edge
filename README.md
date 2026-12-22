@@ -200,6 +200,7 @@ Wi-Fi can also be baked in at build time with a git-ignored `firmware/sdkconfig.
 ESP-Edge/
 ├── docs/
 │   ├── literature/          Literature review, reading notes, references.bib, related-work.tex (IEEE draft)
+│   ├── paper/               IEEE paper draft (LaTeX): introduction, design, method
 │   ├── experiment-plan.md   Configs, stress matrix S0–S5, measurement rules
 │   └── firmware.md          Firmware design, run protocol, host tool, design findings
 ├── firmware/                ESP-IDF v5.5.6 project, one build per config (-DBENCH=A|B|C|D)

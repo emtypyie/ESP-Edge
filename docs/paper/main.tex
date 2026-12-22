@@ -1,0 +1,51 @@
+% ESP-Edge paper, IEEE conference format. Build with `make` in this directory.
+% Sections marked \pending wait for the hardware campaign. Do not fill them from
+% QEMU or `espedge simulate` output: neither models the chip's timing.
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\us}{\,\textmu s}
+\newcommand{\cfg}[1]{\textsf{#1}}
+\newcommand{\pending}[1]{\textcolor{red}{[Pending: #1]}}
+
+\begin{document}
+
+\title{Does Core Pinning Isolate? Mixed-Criticality Interference and a Toolchain-Only Isolation Ladder on the Dual-Core ESP32-S3}
+
+\author{\IEEEauthorblockN{\pending{author names}}
+\IEEEauthorblockA{\pending{affiliation and contact}}}
+
+\maketitle
+
+\begin{abstract}
+Low-cost dual-core microcontrollers are increasingly expected to close a control loop, run a neural network, and stay connected over Wi-Fi at the same time. A common design rule is to give each core one side of this mix. On the ESP32-S3, however, both cores share the caches in front of external Flash and PSRAM, and by default a Flash write disables those caches for both cores. We present ESP-Edge, a benchmark suite that measures how much interference reaches a 1\,kHz hard real-time loop from INT8 inference over PSRAM, Wi-Fi flooding, and Flash writes, and how much of it each of three cumulative isolation steps removes: core pinning, heap partitioning, and internal-memory placement. The steps use only standard ESP-IDF and FreeRTOS mechanisms. \pending{main quantitative results}
+\end{abstract}
+
+\begin{IEEEkeywords}
+mixed-criticality systems, real-time systems, multicore microcontrollers, memory contention, TinyML, FreeRTOS, ESP32-S3
+\end{IEEEkeywords}
+
+\input{sections/introduction}
+\input{../literature/related-work}
+\input{sections/design}
+\input{sections/method}
+
+\section{Results}
+\label{sec:results}
+\pending{hardware campaign, all configurations under S0 to S5}
+
+\bibliographystyle{IEEEtran}
+\bibliography{../literature/references}
+
+\end{document}
