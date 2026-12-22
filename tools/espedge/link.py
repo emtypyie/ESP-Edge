@@ -53,7 +53,7 @@ class BoardLink:
                     with self._cv:
                         self._buf += b
                         self._cv.notify()
-        except Exception as e:  # port unplugged, socket closed
+        except (OSError, TypeError, AttributeError) as e:  # unplugged (SerialException is an OSError) or closed mid-read
             if not self._closing:
                 with self._cv:
                     self._error = e

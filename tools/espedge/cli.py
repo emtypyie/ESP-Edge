@@ -32,7 +32,7 @@ def cmd_run(a):
         print("board did not answer READY; check port/baud", file=sys.stderr)
         return 2
     print(f"board: config {link.config}, ip {link.ip}")
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = dt.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     log = (out / "campaign.jsonl").open("a")
     failed = suspect = 0
     plan = [(s, e, r) for r in range(a.repeats) for s in a.stress for e in a.exec]

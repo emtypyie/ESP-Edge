@@ -120,9 +120,8 @@ def check_run(run: Run) -> list[str]:
         fl = run.table("flash")
         if fl.empty or (fl["err"] != 0).any():
             bad.append("Flash writes missing or failed")
-    if net and str(m.get("flood", "none")) != "none":
-        if "udp-open" in str(m["flood"]) and not m.get("udp_rx_pkts"):
-            bad.append("no flood packets reached the board (network or firewall)")
+    if net and "udp-open" in str(m.get("flood")) and not m.get("udp_rx_pkts"):
+        bad.append("no flood packets reached the board (network or firewall)")
     if net and m.get("mqtt", "none") != "none" and not m.get("mqtt_tx"):
         bad.append("MQTT telemetry was not sent: check the broker")
     want = {"A": "psram", "B": "psram", "C": "internal", "D": "internal"}.get(run.config)
