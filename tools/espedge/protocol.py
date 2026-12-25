@@ -99,6 +99,37 @@ def parse_dump(text: str) -> Run:
     return run
 
 
+def check_run(run: Run) -> list[str]:
+    """Reasons not to trust a run (empty list = good). Checks the capture and the setup, not the timing."""
+    m, bad = run.meta, []
+    rt = run.table("rt")
+    if len(rt) != m.get("rows"):
+        bad.append(f"capture lost data: {len(rt)} rows received, board sent {m.get('rows')}")
+    if any(not pd.api.types.is_numeric_dtype(rt[c]) for c in rt.columns) or rt.isna().any().any():
+        bad.append("corrupted characters in the rt table")
+    for k in ("staging_drops", "trace_drops"):
+        if m.get(k, 0):
+            bad.append(f"{k}={m[k]}: the board lost trace records, lower --rate")
+    net = run.stress in ("S2", "S3", "S5")
+    if run.stress in ("S1", "S3", "S5"):
+        if m.get("ai_err", "ESP_OK") != "ESP_OK" or run.table("ai").empty:
+            bad.append(f"AI workload did not run (ai_err={m.get('ai_err')})")
+        if m.get("buffers_mem") != "psram":
+            bad.append(f"AI buffers are in {m.get('buffers_mem')} memory, expected psram")
+    if run.stress in ("S4", "S5"):
+        fl = run.table("flash")
+        if fl.empty or (fl["err"] != 0).any():
+            bad.append("Flash writes missing or failed")
+    if net and "udp-open" in str(m.get("flood")) and not m.get("udp_rx_pkts"):
+        bad.append("no flood packets reached the board (network or firewall)")
+    if net and m.get("mqtt", "none") != "none" and not m.get("mqtt_tx"):
+        bad.append("MQTT telemetry was not sent: check the broker")
+    want = {"A": "psram", "B": "psram", "C": "internal", "D": "internal"}.get(run.config)
+    if want and m.get("rt_ws_mem") != want:
+        bad.append(f"RT working set is in {m.get('rt_ws_mem')} memory, expected {want}")
+    return bad
+
+
 def save_run(run: Run, root: Path, extra_meta: dict | None = None) -> Path:
     meta = dict(run.meta)
     if extra_meta:
