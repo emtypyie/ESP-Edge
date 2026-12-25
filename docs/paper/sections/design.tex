@@ -1,0 +1,85 @@
+\section{System Design}
+\label{sec:design}
+
+\subsection{Platform}
+We use the ESP32-S3-N16R8: two Xtensa LX7 cores at 240\,MHz, 512\,KB of internal SRAM, 16\,MB of Quad-SPI Flash, and 8\,MB of Octal-SPI PSRAM. Fig.~\ref{fig:arch} shows the paths that matter here. Internal SRAM is accessed directly. Flash and PSRAM are reached through an instruction cache and a data cache, both shared by the two cores~\cite{esp32s3datasheet}. We configure them as 32\,KB and 64\,KB with 32-byte data-cache lines, and both external memories run at 80\,MHz. Published measurements on the same module family report sequential read bandwidths of about 3,800\,MB/s for internal SRAM, 89\,MB/s for PSRAM, and 32\,MB/s for Flash~\cite{varela2026oido}, so a cache miss is expensive even without contention.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=stealth,
+  box/.style={draw, rounded corners=1pt, align=center, minimum height=8mm},
+  shared/.style={box, fill=black!12}]
+  \node[box, minimum width=34mm] (c0) {Core 0\\Wi-Fi driver, AI, telemetry};
+  \node[box, minimum width=34mm, right=8mm of c0] (c1) {Core 1\\1\,kHz control loop};
+  \node[shared, minimum width=24mm, below=9mm of c0, xshift=-5mm] (ic) {I-cache 32\,KB};
+  \node[shared, minimum width=24mm, right=2mm of ic] (dc) {D-cache 64\,KB};
+  \node[box, minimum width=21mm, right=4mm of dc] (sram) {Internal\\SRAM};
+  \node[shared, minimum width=50mm, below=6mm of ic.south east, xshift=1mm] (spi) {SPI0 (external-memory path)};
+  \node[box, minimum width=24mm, below=6mm of spi, xshift=-13mm] (fl) {Flash 16\,MB};
+  \node[box, minimum width=24mm, below=6mm of spi, xshift=13mm] (ps) {PSRAM 8\,MB};
+  \draw[->] (c0) -- (ic); \draw[->] (c0) -- (dc);
+  \draw[->] (c1) -- (ic); \draw[->] (c1) -- (dc);
+  \draw[->, thick] (c1) -- (sram); \draw[->] (c0) -- (sram);
+  \draw[->] (ic) -- (spi); \draw[->] (dc) -- (spi);
+  \draw[->] (spi) -- (fl); \draw[->] (spi) -- (ps);
+\end{tikzpicture}
+\caption{Memory paths of the ESP32-S3 with the task placement of configurations \cfg{B} to \cfg{D}. Shaded blocks are shared by both cores on every external access. In \cfg{D}, the control loop uses only the bold path.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Isolation Ladder}
+Table~\ref{tab:configs} lists the four configurations. Each is a separate build of the same source, made with ESP-IDF v5.5.6, and each keeps the previous step's mechanisms. All other settings, workloads, and task priorities are identical.
+
+\begin{table*}[t]
+\centering
+\caption{Isolation Ladder. Each Configuration Keeps the Mechanisms of the Previous One.}
+\label{tab:configs}
+\begin{tabularx}{\textwidth}{@{}lXXXX@{}}
+\toprule
+ & \textbf{\cfg{A}: default SMP} & \textbf{\cfg{B}: + core pinning} & \textbf{\cfg{C}: + heap partitioning} & \textbf{\cfg{D}: + internal placement} \\
+\midrule
+Real-time (RT) task & no affinity & Core 1 & Core 1 & Core 1 \\
+AI, telemetry, UDP sink, Flash writer & no affinity & Core 0 & Core 0 & Core 0 \\
+LwIP and MQTT tasks & no affinity (default) & Core 0 & Core 0 & Core 0 \\
+Timer interrupt & Core 0 & Core 1 & Core 1 & Core 1 \\
+RT working set (24\,KB) & default heap (PSRAM) & default heap (PSRAM) & internal SRAM & internal SRAM \\
+AI tensor arena (160\,KB) & default heap (PSRAM) & default heap (PSRAM) & PSRAM, explicit & PSRAM, explicit \\
+AI model weights & Flash & Flash & copied to PSRAM & copied to PSRAM \\
+RT/application channel & FreeRTOS queue & FreeRTOS queue & lock-free ring & lock-free ring \\
+RT code and constants & Flash & Flash & Flash & internal SRAM \\
+Timer ISR runs with cache off & no & no & no & yes \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsubsection{Default SMP (\cfg{A})}
+Application tasks have no core affinity and memory comes from the default heap. Two defaults need stating, because ``default'' is often described loosely. First, ESP-IDF pins only the Wi-Fi driver task to Core~0; the LwIP \texttt{tcpip} task has no affinity unless configured otherwise. Second, with PSRAM enabled, \texttt{malloc()} serves requests up to a configurable threshold from internal SRAM and prefers PSRAM above it. We set the threshold to 16\,KB, so the 24\,KB real-time working set is placed in PSRAM. The hardware timer is created from Core~0, where an application's \texttt{app\_main()} runs by default, so its interrupt is served there.
+
+\subsubsection{Core pinning (\cfg{B})}
+The real-time task moves to Core~1 and everything else, including LwIP and MQTT, to Core~0. ESP-IDF allocates an interrupt on the core that requests it, so the timer is created by a task running on Core~1. Memory placement does not change. \cfg{B} is the design rule found in practice.
+
+\subsubsection{Heap partitioning (\cfg{C})}
+The real-time working set is allocated with \texttt{MALLOC\_CAP\_INTERNAL} and the inference buffers with \texttt{MALLOC\_CAP\_SPIRAM}. Model weights are copied to PSRAM, so inference no longer reads them from Flash, where the control loop's code still resides. The channel between the cores also changes. FreeRTOS queues and the ESP-IDF ring buffer enter a critical section on each operation, which on this chip takes a spinlock shared by both cores. \cfg{C} replaces the queue with a single-producer, single-consumer ring in internal SRAM, in which each index has one writer and is accessed with acquire/release ordering.
+
+\subsubsection{Internal-memory placement (\cfg{D})}
+The timer callback, the control loop, and every function they call move to instruction RAM (\texttt{IRAM\_ATTR}), and their constant tables move to data RAM (\texttt{DRAM\_ATTR}). The timer interrupt is registered as safe to run with the caches disabled. A static check on the linked binary confirms that the functions on this path are in internal memory and load no Flash or PSRAM address. FreeRTOS kernel functions and the timer driver's own interrupt handler are in internal memory by default in all four configurations; what \cfg{D} adds is the application's part of the path.
+
+\subsection{Flash Writes and Interrupt-Level Execution}
+\label{sec:flash}
+We expected \cfg{D} to keep its deadlines during Flash writes, since its real-time path does not use the caches. The ESP-IDF v5.5.6 source shows that this is not sufficient~\cite{espidf_cacheutils}. Before a Flash operation, the driver sends an inter-processor call to the other core. The handler suspends that core's scheduler, disables all interrupts that are not marked IRAM-safe, and spins in internal memory until the operation ends. A task on that core cannot be scheduled in this window, wherever its code is stored. IRAM-safe interrupts still run.
+
+\cfg{D} is therefore evaluated in two modes: \cfg{D/task}, in which the timer interrupt wakes the real-time task as in the other configurations, and \cfg{D/ISR}, in which the control step runs inside the timer interrupt. The second mode has a cost: the control step delays other interrupts of the same or lower priority on Core~1, and it cannot use the floating-point unit, which ESP-IDF does not allow in interrupt context by default. For this reason, the control workload uses integer arithmetic only, and the same code runs in both modes.
+
+\subsection{Workloads}
+\label{sec:workloads}
+\subsubsection{Control loop}
+A general-purpose hardware timer raises an interrupt every 1000\us, and the interrupt notifies the real-time task. The task runs at FreeRTOS priority 24, the highest available and one above the Wi-Fi driver task at 23. Each cycle runs four instances of a six-state Kalman filter, each with one prediction, two scalar measurement updates, and a PID controller, in Q16.16 fixed point. It then appends a sample to a 24\,KB history window, reads the whole window, and applies a 32-tap FIR filter. The filters represent compute-bound control code, and the window represents code that depends on memory. The window fits in the data cache, so slowdowns in \cfg{A} and \cfg{B} under load indicate evictions by other work rather than the loop's own capacity misses. Every tenth cycle, the loop sends a sample to the application side, and it polls for a new set-point derived from inference results.
+
+\subsubsection{Inference}
+The default AI job is the MLPerf Tiny visual wake words model~\cite{banbury2021mlperftiny}, an INT8 MobileNetV1 (333\,KB model file) run on TensorFlow Lite Micro~\cite{david2021tflm} with the ESP-NN kernels. Jobs run back to back with a 10\,ms pause, which gives bursty memory traffic. The keyword-spotting and image-classification models of the same benchmark, a 1024-point FFT over a configurable buffer, and a synthetic cache-line sweep are available as alternatives.
+
+\subsubsection{Network}
+The board connects as a Wi-Fi station with power saving off, publishes MQTT telemetry, and receives UDP packets on an open port. A host on the same network generates the flood.
+
+\subsubsection{Flash writer}
+A low-priority task repeats three operations with a 100\,ms pause between rounds: a 64-byte commit to non-volatile storage, a 4\,KB sector erase, and a 4\,KB write. The last two use a dedicated 1\,MB partition that stands in for an over-the-air update slot.

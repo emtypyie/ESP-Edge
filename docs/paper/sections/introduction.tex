@@ -1,0 +1,24 @@
+\section{Introduction}
+\label{sec:intro}
+
+Microcontrollers that cost a few dollars now combine two cores, a radio, and enough external memory for a small neural network. This invites designs that place work of very different criticality on one chip: a control loop that must finish every millisecond, next to inference and networking that only need to be fast on average. The ESP32-S3 is a typical target. Published designs run a 400\,Hz flight-control loop on one of its cores and video streaming on the other~\cite{mahbub2026uav}, or split data acquisition and Wi-Fi across the cores of an ESP32~\cite{yordanov2025wheel}. Both rely on the same rule: give the time-critical task its own core.
+
+Core pinning separates the tasks' processor time, but not the hardware behind the cores. On the ESP32-S3, at least three channels remain:
+\begin{itemize}
+  \item \emph{Shared caches.} Both cores fetch code from external Flash and access data in external PSRAM through the same instruction cache and data cache~\cite{esp32s3datasheet}. Inference on one core can evict lines that the control loop on the other core needs, and the resulting misses queue on the same external-memory path.
+  \item \emph{Flash writes.} By default, erasing or programming the main Flash disables the caches, and tasks on both cores stop until it completes~\cite{espidf_flashconcurrency}. Storing one configuration value on Core~0 can therefore stop a control task on Core~1.
+  \item \emph{System software.} Kernel objects shared between the cores are protected by cross-core spinlocks, and some network tasks are not pinned to a core by default (Section~\ref{sec:design}).
+\end{itemize}
+
+Each kind of interference has been studied, but mostly alone and on other hardware. Behnke et al.\ measured how Wi-Fi traffic delays tasks on the original ESP32~\cite{behnke2020interrupting}. Oliveira et al.\ showed that contention for shared Flash and buses can slow a core of a Cortex-M microcontroller by one to three orders of magnitude~\cite{oliveira2023contention,oliveira2024reality}. RT-MDM schedules inference from external memory with timing guarantees, but on a single core~\cite{kang2024rtmdm}. For the ESP32-S3, recent work found that running one model on both cores gives no speed-up because the cores contend for memory~\cite{varela2026oido}, which suggests that the same contention would reach a control loop. To our knowledge, no published study measures that effect, or tests how far the isolation mechanisms in the vendor's own toolchain reduce it.
+
+This paper asks: \emph{when a 1\,kHz hard real-time loop shares an ESP32-S3 with bursty INT8 inference and heavy Wi-Fi traffic, how much timing interference reaches the loop, through which channels, and how much of it does each isolation step remove?} We answer it with a ladder of four configurations, from default symmetric multiprocessing to full internal-memory placement, each run under six stress conditions that enable the interference sources separately and together.
+
+Our contributions are:
+\begin{itemize}
+  \item An isolation ladder for the ESP32-S3 that uses only standard ESP-IDF and FreeRTOS mechanisms, with a precise account of what each step changes and what it leaves shared (Section~\ref{sec:design}).
+  \item An analysis of the ESP-IDF Flash driver showing that placing a task's code and data in internal memory is not enough to keep it running through a Flash write: the driver also suspends the scheduler on the other core, so only interrupt-level execution can continue (Section~\ref{sec:flash}).
+  \item A measurement method that records every cycle of the loop without printing or accessing PSRAM from the real-time path, and that separates interrupt latency, release jitter, execution time, and deadline misses (Section~\ref{sec:method}).
+  \item ESP-Edge, a benchmark suite containing the firmware, the traffic generator, and the analysis pipeline. \pending{public release link and license}
+\end{itemize}
+\pending{one-paragraph summary of findings}

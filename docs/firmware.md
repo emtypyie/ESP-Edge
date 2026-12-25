@@ -56,7 +56,7 @@ Use the board's **UART** port (USB-UART bridge), not the native USB port: the co
 | gptimer interrupt allocated on | Core 0 (created from Core 0, as app_main would) | Core 1 | Core 1 | Core 1 |
 | LwIP `tcpip` task, MQTT task | ESP-IDF default (**no affinity**) | Core 0 | Core 0 | Core 0 |
 | RT working set (`rt_ws_kb`, default 24 KB) | `malloc()` -> PSRAM (above the 16 KB `SPIRAM_MALLOC_ALWAYSINTERNAL` threshold) | same | `MALLOC_CAP_INTERNAL` | same |
-| AI arena / FFT buffers | `malloc()` -> PSRAM | same | `MALLOC_CAP_SPIRAM` | same |
+| AI arena, FFT and sweep buffers | default heap (`MALLOC_CAP_DEFAULT`) -> PSRAM at any size | same | `MALLOC_CAP_SPIRAM` | same |
 | AI model weights | read from Flash (XIP rodata) | same | copied to PSRAM | same |
 | RT <-> app channel | FreeRTOS queue | queue | SPSC ring (internal RAM) | SPSC ring |
 | RT code / constant tables | Flash | Flash | Flash | IRAM / DRAM (`IRAM_ATTR`, `DRAM_ATTR`) |
@@ -120,7 +120,7 @@ These change or sharpen the plan, and should go into the paper's method section.
 
 ## Simulator check (QEMU)
 
-`python -m espedge qemu ../firmware/build/<X>` boots a build in Espressif's QEMU (`esp32s3` machine, 8 MB octal PSRAM) and drives it over a TCP serial port. It runs nine short scenarios (S0; S1 with kws, ic, vww, fft and sweep; S4 task and ISR mode; S5) and checks: config letter, RT task priority and core, timer core, IPC backend, where the RT working set, model and AI buffers ended up, exactly `secs x 1000` trace rows with no drops, release numbers strictly increasing, the ISR-mode flag, AI jobs logged without errors, and Flash operations logged with `err=0`. CI runs it for every config after the build.
+`python -m espedge qemu ../firmware/build/<X>` boots a build in Espressif's QEMU (`esp32s3` machine, 8 MB octal PSRAM) and drives it over a TCP serial port. It runs ten short scenarios (S0; S1 with kws, ic, vww, fft and sweep; S4 task and ISR mode; S5) and checks: config letter, RT task priority and core, timer core, IPC backend, where the RT working set, model and AI buffers ended up, exactly `secs x 1000` trace rows with no drops, release numbers strictly increasing, the ISR-mode flag, AI jobs logged without errors, and Flash operations logged with `err=0`. CI runs it for every config after the build.
 
 It **cannot** validate timing. QEMU has no cache, SPI0/1 bus or contention model, its instruction timing is not the chip's, and it has no Wi-Fi. Runs from QEMU are tagged `simulator=qemu`, `analyze` prints a warning and watermarks every figure, and none of those numbers may appear as results.
 

@@ -200,6 +200,7 @@ Wi-Fi can also be baked in at build time with a git-ignored `firmware/sdkconfig.
 ESP-Edge/
 ├── docs/
 │   ├── literature/          Literature review, reading notes, references.bib, related-work.tex (IEEE draft)
+│   ├── paper/               IEEE paper draft (LaTeX): introduction, design, method
 │   ├── experiment-plan.md   Configs, stress matrix S0–S5, measurement rules
 │   └── firmware.md          Firmware design, run protocol, host tool, design findings
 ├── firmware/                ESP-IDF v5.5.6 project, one build per config (-DBENCH=A|B|C|D)
@@ -227,7 +228,7 @@ ESP-Edge/
 
 1. **firmware**: builds configs A to D with ESP-IDF v5.5.6, runs `idf.py size` and `check_iram.py`, and produces a merged single-file image per config.
 2. **tools**: `ruff`, `pytest`, and an end-to-end smoke test of `simulate` → `analyze` on synthetic data.
-3. **qemu**: boots each build in Espressif's QEMU (`esp32s3`, 8 MB octal PSRAM) and runs nine short scenarios. It checks the config letter, task priorities and cores, IPC backend, memory placement, exactly `secs × 1000` trace rows with no drops, the ISR-mode flag, AI jobs and Flash operations without errors.
+3. **qemu**: boots each build in Espressif's QEMU (`esp32s3`, 8 MB octal PSRAM) and runs ten short scenarios. It checks the config letter, task priorities and cores, IPC backend, memory placement, exactly `secs × 1000` trace rows with no drops, the ISR-mode flag, AI jobs and Flash operations without errors.
 4. **release** (on `main` and `v*` tags): collects all images, ELFs and checksums into the `espedge-firmware-all` artifact; a `v*` tag also publishes a GitHub release.
 
 QEMU has no cache, bus or Wi-Fi model and does not reproduce the chip's instruction timing. It validates function only. Runs from QEMU are tagged `simulator=qemu` and watermarked, and none of their numbers are results.

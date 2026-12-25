@@ -4,3 +4,11 @@ __pycache__/
 .ruff_cache/
 tools/data/
 tools/results/
+
+# LaTeX build output
+docs/paper/*.aux
+docs/paper/*.bbl
+docs/paper/*.blg
+docs/paper/*.log
+docs/paper/*.out
+docs/paper/main.pdf

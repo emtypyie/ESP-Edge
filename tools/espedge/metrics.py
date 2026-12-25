@@ -5,7 +5,8 @@ Definitions (all times in microseconds, period P = 1000 us):
   ISR latency    isr_lat_ticks_i / 10                    (measured by the gptimer itself)
   release jitter |(start_i - start_{i-1}) - P|            (consecutive recorded cycles only)
   period jitter  |(r_i - r_{i-1}) - P|                    (should be ~0: hardware alarm)
-  execution time exec_cyc_i / f_cpu                       (CCOUNT, same core start..end)
+  execution time exec_cyc_i / f_cpu                       (CCOUNT; end_i - start_i if the step
+                                                           migrated, as CCOUNT is per core)
   response time  end_i - r_i
   deadline miss  response_i > P, or a release that was never served (seq gap / pending > 1)
   miss rate      (late cycles + unserved releases) / releases in the window
@@ -38,6 +39,7 @@ def rt_series(rt: pd.DataFrame, cpu_mhz: float = 240.0, period_us: float = 1000.
     dseq = np.diff(seq, prepend=seq[0] - 1)
     dstart = np.diff(start, prepend=np.nan)
     consecutive = dseq == 1
+    migrated = (rt["core_s"] != rt["core_e"]).to_numpy()
     out = pd.DataFrame({
         "seq": seq,
         "t_ms": rel / 1000.0,
@@ -45,10 +47,10 @@ def rt_series(rt: pd.DataFrame, cpu_mhz: float = 240.0, period_us: float = 1000.
         "release_jitter_us": np.where(consecutive, np.abs(dstart - period_us), np.nan),
         "period_jitter_us": np.where(consecutive, np.abs(np.diff(rel, prepend=np.nan) - period_us), np.nan),
         "start_delay_us": start - rel,
-        "exec_us": rt["exec_cyc"].to_numpy(float) / cpu_mhz,
+        "exec_us": np.where(migrated, end - start, rt["exec_cyc"].to_numpy(float) / cpu_mhz),
         "response_us": end - rel,
         "unserved_before": np.maximum(dseq - 1, 0),
-        "migrated": (rt["core_s"] != rt["core_e"]).to_numpy(),
+        "migrated": migrated,
         "core": rt["core_s"].to_numpy(),
     })
     out["late"] = out["response_us"] > period_us

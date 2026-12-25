@@ -1,0 +1,73 @@
+\section{Experimental Method}
+\label{sec:method}
+
+\subsection{Stress Conditions and Hypotheses}
+Table~\ref{tab:stress} defines the stress conditions. S1, S2, and S4 enable one interference source each. S3 is the combined workload that motivates this study, and S5 adds Flash writes to it.
+
+\begin{table}[t]
+\centering
+\caption{Stress Conditions}
+\label{tab:stress}
+\begin{tabularx}{\columnwidth}{@{}lXl@{}}
+\toprule
+\textbf{ID} & \textbf{Active load besides the control loop} & \textbf{Targets} \\
+\midrule
+S0 & None; Wi-Fi associated but idle & Baseline \\
+S1 & Inference & Caches, PSRAM \\
+S2 & Host flood; MQTT telemetry every 20\,ms & Wi-Fi, LwIP \\
+S3 & S1 + S2; telemetry after each inference & Combined \\
+S4 & Flash writer & Cache disable \\
+S5 & S3 + S4 & Worst case \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+We fixed the following hypotheses before any hardware measurement:
+\begin{itemize}
+  \item[\textbf{H1}] Pinning (\cfg{A} to \cfg{B}) removes most network interference (S2), and the jitter caused by migration between cores~\cite{arm2022freertos}.
+  \item[\textbf{H2}] Pinning is not enough under memory load: in \cfg{B}, inference on Core~0 (S1) still raises jitter and execution time on Core~1.
+  \item[\textbf{H3}] Heap partitioning (\cfg{C}) reduces but does not remove this effect, because the loop's code is still fetched through the shared instruction cache.
+  \item[\textbf{H4}] Under Flash writes (S4), \cfg{A}, \cfg{B}, \cfg{C}, and \cfg{D/task} miss deadlines, and only \cfg{D/ISR} does not.
+  \item[\textbf{H5}] Isolation costs the inference side little, because inference is already limited by external-memory bandwidth.
+\end{itemize}
+H4 originally predicted that \cfg{D} would survive Flash writes in task mode. We revised it after the source analysis in Section~\ref{sec:flash}, still before any measurement.
+
+\subsection{Instrumentation}
+Printing from a 1\,kHz loop would disturb what it measures, so nothing is printed during a run. In each cycle, the firmware records:
+\begin{itemize}
+  \item the timer's counter value on interrupt entry. The counter restarts from zero at each alarm, so this value is the interrupt latency, measured by the timer itself with 0.1\us\ resolution;
+  \item the system time from \texttt{esp\_timer\_get\_time()} (1\us\ resolution) in the interrupt and at the start and end of the control step;
+  \item the CPU cycle counter and the core number at the start and end of the control step;
+  \item the number of releases pending when the task woke.
+\end{itemize}
+The 32-byte record goes into a 1024-entry lock-free ring in internal SRAM. A Core~0 task moves records to a trace array in PSRAM every 5\,ms, and the board sends the trace as CSV over UART after the run. The real-time path never accesses PSRAM for logging. The instrumentation is the same in all configurations, so its cost is part of the S0 baseline. Counters of dropped records are reported with every run, and a run with drops is discarded.
+
+Start and end times of each inference job and Flash operation are logged on the same clock, so that a delay in the control loop can be matched to the operation that overlapped it. Each run also stores its build identifier, the priority and affinity of every task, and the actual location of the working set, model, and tensor arena, so memory placement is verified rather than assumed.
+
+\subsection{Metrics}
+Let $P = 1000$\us\ be the period, $r_i$ the time of the $i$th timer alarm, and $s_i$ and $e_i$ the start and end of the control step that serves it. We obtain $r_i$ by subtracting the measured interrupt latency from the interrupt timestamp. We report:
+\begin{itemize}
+  \item \emph{Release jitter}, $J_i = \left| (s_i - s_{i-1}) - P \right|$, for consecutively served releases only. Cycles after a skipped release count as misses instead.
+  \item \emph{Interrupt latency}, as defined above.
+  \item \emph{Execution time}, from the cycle counter. The counter is private to each core, so if a step ends on a different core than it started on, we use $e_i - s_i$. Execution time includes any preemption within the step.
+  \item \emph{Response time}, $R_i = e_i - r_i$.
+  \item \emph{Deadline-miss rate}, the share of releases with $R_i > P$ or that were never served. When several releases are pending, the task serves the newest and the others count as misses.
+  \item \emph{Inference latency}, the duration of each AI job, and free internal SRAM and PSRAM before and after each run.
+\end{itemize}
+We call the largest observed execution time the \emph{observed} worst-case execution time (WCET). It is a lower bound on the true WCET, not a guarantee.
+
+\subsection{Procedure}
+Each combination of configuration and stress condition is run five times. After a 1\,s warm-up that is not recorded, a run records 10,000 consecutive control steps, 10\,s at the nominal rate, which gives 50,000 control steps per combination. \cfg{D/ISR} is run under S0, S4, and S5. For percentiles, we report the median over the five runs; for worst cases, the maximum over all runs; and for the miss rate, the misses of all runs divided by their releases. If no miss is observed in 50,000 releases, the approximate 95\% upper confidence bound on the miss probability is $3/50{,}000 = 0.006\%$, assuming independent releases. Interference comes in bursts, so this bound is optimistic.
+
+The host starts the flood before each S2, S3, and S5 run and stops it when the board begins its dump. By default, the flood combines 1024-byte UDP datagrams to an open port with ICMP echo requests, sent as fast as the host allows. The rate that reaches the board depends on the radio channel, so we also report the UDP packet count received by the board. Floods to a closed port are measured separately, because Behnke et al.\ found that the two cases differ in cost~\cite{behnke2020interrupting}. \pending{board, access point, channel, host, received packet rate, ambient temperature}
+
+The firmware is checked functionally in Espressif's QEMU emulator, which confirms placement, task affinity, and complete traces. The emulator models neither the caches nor the external-memory bus, so we take no timing data from it.
+
+\subsection{Threats to Validity}
+\emph{Bundled steps.} Each step of the ladder represents a design decision, not a single variable. In particular, the step from \cfg{B} to \cfg{C} moves the working set, relocates the model weights, and replaces the queue. The channel can be selected independently at build time, which allows its effect to be separated if the step proves significant.
+
+\emph{Binary layout.} The configurations are different binaries, and code layout alone can shift timing on this chip: Yadav observed median inference latency moving by 48 to 159\us\ after unrelated firmware changes~\cite{yadav2026synthetic}. Differences between configurations of a similar size to layout effects should not be interpreted.
+
+\emph{Timestamps.} The interrupt timestamp is taken shortly after the timer value, once the driver has called our callback. The computed release time is late by that interval, so response times are slightly underestimated. In \cfg{A} to \cfg{C}, the callback is in Flash, and a cache miss can lengthen the interval.
+
+\emph{Generality.} The results apply to one chip, one ESP-IDF version, and one synthetic control workload. Sensor and actuator input/output is not included. Two ESP-IDF options that keep the caches enabled during Flash writes, Flash auto-suspend and execution from PSRAM~\cite{espidf_flashconcurrency}, are not enabled.

@@ -54,6 +54,17 @@ def test_uint32_wraparound():
     assert np.nanmax(s["release_jitter_us"]) == 0
 
 
+def test_exec_time_of_migrated_cycle_uses_system_clock():
+    """CCOUNT is per core, so its difference is meaningless after a migration."""
+    rt = pd.DataFrame({
+        "seq": [1, 2], "core_s": [0, 0], "core_e": [0, 1],
+        "isr_us": [1000, 2000], "isr_lat_ticks": [10, 10],
+        "start_us": [1005, 2005], "end_us": [1105, 2125],
+        "exec_cyc": [24000, 4_000_000_000], "pending": [1, 1], "flags": [0, 0],
+    })
+    assert np.allclose(metrics.rt_series(rt)["exec_us"], [100.0, 120.0])
+
+
 @pytest.mark.skipif(not FW_MAIN.exists(), reason="firmware source not present")
 def test_firmware_headers_match_parser():
     """The CSV headers printed by the firmware are the columns metrics.py reads."""
